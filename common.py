@@ -48,7 +48,7 @@ def get(url,payload=None,attempts=2):
     if dest.scheme!='https' or dest.netloc not in ('stonkfun.xyz','api.mainnet-beta.solana.com','api.jup.ag'):raise ValueError('Unknown feed')
     if not hasattr(_network,'connections'):_network.connections={}
     body=json.dumps(payload).encode() if payload is not None else None
-    headers={'User-Agent':'StonkRadar/2.0','Accept':'application/json','Accept-Encoding':'gzip'}
+    headers={'User-Agent':'StonkRadar/3.0','Accept':'application/json','Accept-Encoding':'gzip'}
     if body:headers['Content-Type']='application/json'
     # The keyless Price, Tokens and Swap APIs share one rolling minute.
     # Reserve room for a user-initiated order review in the browser.
@@ -116,6 +116,14 @@ _budgets={
     'getTransaction':ReadBudget(9,.15),
     'getSignaturesForAddress':ReadBudget(15,.08),
 }
+def reserve_trading_reads(active):
+    # Leave capacity for the short burst of verified reads at a deposit. The
+    # public node and the local simulator use the same source IP as the scanner.
+    for method,normal,reserved in (('getMultipleAccounts',27,19),('getProgramAccounts',9,7),
+                                   ('getSignaturesForAddress',15,10),('getTransaction',9,6)):
+        budget=_budgets[method]
+        with budget.lock:budget.limit=reserved if active else normal
+
 def rpc(method,*args):
     budget=_budgets.get(method)
     if not budget:raise ValueError('Read-only')

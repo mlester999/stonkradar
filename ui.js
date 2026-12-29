@@ -142,7 +142,7 @@ $('pots').onpointerdown=freezePots
 for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>{hoverOrder=null})
 function jumpToPots(filter){
  if(filter==='small'){smallMode='hit';all('[data-small]').forEach(b=>b.classList.toggle('on',b.dataset.small==='hit'))}
- if(view!=='radar'){history.replaceState(null,'','#radar');tab()}
+ if(view!=='radar'||location.hash==='#new'){history.replaceState(null,'','#radar');tab()}
  column('pots');filters={};$('filter').classList.remove('on')
  document.querySelector('[data-seg="'+filter+'"]').click()
 }
@@ -170,7 +170,7 @@ function drawLists(){
  const live=ok&&ts()-lastMsg<10
  $('status').classList.toggle('wait',!live||!active)
  text('connection',live?active?'Live':'Syncing':lastMsg?'Delayed':'Connecting')
- batch('scope',`<b>${active}</b> live pots`)
+ batch('scope',`<b>${active}</b> pots`)
  batch('nearNum',`<b class="lime">${nearCount}</b> near $5`);batch('hitNum',`<b>${hitCount}</b> funded`)
  text('freshness',active?'Last read '+local(Math.max(...data.rows.map(r=>r.at||0))):'Waiting for vaults')
  text('wire',live?data.stream?'Solana stream':'Stonk.fun polling':'Launch feed delayed')
@@ -186,7 +186,7 @@ function drawDetail(){
  let r=index.get(data.active)
  $('noFocus').hidden=!!r;$('detail').hidden=!r
  if(!r)return
- if(priorMint!==r.mint){dirty=false;clearTimeout(editTimer);$('focus').firstElementChild.scrollTop=0;priorMint=r.mint}
+ if(priorMint!==r.mint){dirty=false;clearTimeout(editTimer);$('focus').querySelector('.scrollbox').scrollTop=0;priorMint=r.mint}
  let ok=fresh(r),sym=esc(r.quoteSymbol||'Quote'),name=esc(r.symbol)
  const outs=`<a class="icon" href="https://stonkfun.xyz/token/${r.mint}" title="View on Stonk.fun" aria-label="View on Stonk.fun" target="_blank" rel="noreferrer">${icon('out')}</a>`
  batch('tokenBar',`${picture(r,'big')}<div class="coin"><div class="sym"><span class="trunc" title="${esc(r.name)}">${name}</span></div><div class="meta"><button class="copy" data-copy="${r.mint}">${short(r.mint)} ${icon('copy')}</button><i></i>${tier(r)}</div></div><div class="row">${star(r.mint)}${outs}</div>`)
@@ -221,22 +221,37 @@ function showActivity(){
  }).join('')||loading('Listening for vault changes','Balance changes appear here from the moment the scanner starts.','pulse'))
 }
 function render(){
- drawLists();drawDetail()
+ drawLists();drawDetail();window.drawGuide?.()
  if($('log').open)showLog()
 }
+let detailFrom='pots'
 function tab(){
- view=['stars','activity'].includes(location.hash.slice(1))?location.hash.slice(1):'radar'
+ const hash=location.hash.slice(1)
+ view=['stars','activity'].includes(hash)?hash:'radar'
  $('board').dataset.view=view
  for(let a of all('[data-tab]'))a.setAttribute('aria-current',a.dataset.tab===view?'page':'false')
  $('activityFilter').hidden=view!=='activity';text('wideTitle',view==='stars'?'Watchlist':'Activity')
  text('wideAction',view==='stars'?'Find token':'Alert history')
- text('potLabel',view==='radar'?'Reward radar':view==='stars'?'Watchlist':'Activity')
- column('pots');$('wideRows').scrollTop=0;render()
+ column(hash==='new'?'new':'pots');$('wideRows').scrollTop=0;render()
 }
 function column(which){
- mobile=which;$('board').dataset.mobile=which
- all('[data-column]').forEach(n=>n.classList.toggle('on',n.dataset.column===which))
+ if(which!=='focus')detailFrom=which
+ if(which==='focus'&&mobile!=='focus')detailFrom=mobile
+ if(view!=='radar')detailFrom='pots'
+ mobile=which
+ const col=which==='focus'?detailFrom:which
+ const board=$('board')
+ board.dataset.mobile=which;board.dataset.list=col
+ const section=view==='radar'&&col==='new'?'new':view
+ text('backLabel',({radar:'Reward radar',new:'New launches',stars:'Watchlist',activity:'Activity'})[section])
+ for(const n of all('[data-column]')){
+   n.classList.toggle('on',n.dataset.column===col)
+   n.setAttribute('aria-pressed',String(n.dataset.column===col))
+ }
+ for(const n of all('[data-jump]'))n.setAttribute('aria-current',n.dataset.jump===section?'page':'false')
 }
+$('goBack').onclick=()=>column(detailFrom)
+for(const n of all('[data-jump],[data-tab],.logo'))n.addEventListener('click',()=>{if(location.hash===n.hash)tab()})
 function subtab(which){
  detail=which;$('reward').hidden=which!=='calc';$('history').hidden=which!=='flow'
  all('[data-detail]').forEach(n=>n.classList.toggle('on',n.dataset.detail===which));drawDetail()
@@ -245,10 +260,15 @@ function choose(sel,key,fn){
  for(let n of all(sel))n.onclick=()=>{all(sel).forEach(x=>x.classList.toggle('on',x===n));fn(n.dataset[key])}
 }
 choose('[data-small]','small',s=>{smallMode=s;hoverOrder=null;$('pots').scrollTop=0;drawLists()})
-choose('[data-seg]','seg',s=>{if(seg!==s&&filters.quality==='near')delete filters.quality;seg=s;hoverOrder=null;$('pots').scrollTop=0;drawLists()})
+choose('[data-seg]','seg',s=>{
+ if(s==='small'&&seg!==s){
+   smallMode=+$('qtyEarly').textContent&&!+$('qtyFundedSmall').textContent?'early':'hit'
+   all('[data-small]').forEach(n=>n.classList.toggle('on',n.dataset.small===smallMode))
+ }
+ if(seg!==s&&filters.quality==='near')delete filters.quality;seg=s;hoverOrder=null;$('pots').scrollTop=0;drawLists()})
 choose('[data-mode]','mode',s=>{mode=s;$('launches').scrollTop=0;drawLists()})
 choose('[data-act]','act',s=>{activity=s;$('wideRows').scrollTop=0;showActivity()})
-choose('[data-detail]','detail',subtab);choose('[data-column]','column',column)
+choose('[data-detail]','detail',subtab);choose('[data-column]','column',c=>{history.replaceState(null,'',c==='new'?'#new':'#radar');column(c)})
 $('backTop').onclick=()=>{$('launches').scrollTop=0;unseen=0;$('backTop').hidden=true}
 $('launches').addEventListener('scroll',()=>{if($('launches').scrollTop<12){unseen=0;$('backTop').hidden=true}},{passive:true})
 $('pause').onclick=()=>{
@@ -277,14 +297,14 @@ $('query').oninput=hits
 $('searchForm').onsubmit=e=>{e.preventDefault();$('matches').querySelector('[data-go]')?.click()}
 document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]')&&!e.target.matches('input,select')&&e.key==='/'){e.preventDefault();$('search').click()}})
 async function selectMint(m,fromAlert=false){
- if(window.orders?.locked(m))return
+
  try{
   clearTimeout(editTimer);dirty=false
   if(!index.has(m))toast('Looking up mint…',short(m))
   await post('select',{mint:m})
   for(let d of all('dialog[open]'))d.close()
   if(!fromAlert&&view==='activity'&&activity!=='launch')subtab('flow');else subtab('calc')
-  column('focus');$('focus').firstElementChild.scrollTop=0
+  column('focus');$('focus').querySelector('.scrollbox').scrollTop=0
  }catch(e){$('finder').close();toast('Could not open this token',e.message)}
 }
 document.addEventListener('click',async e=>{
@@ -335,7 +355,7 @@ function openFeed(){
      if(!document.getElementById('log').open)$('alertDot').hidden=false
    }
    lastAlert=a?.id||0
-   window.renderWallet?.(d);render();window.orders?.tick()
+   window.renderWallet?.(d);render();window.botPanel?.tick(d.bot)
  }
  stream.onerror=()=>{text('connection','Reconnecting');$('status').classList.add('wait')}
 }

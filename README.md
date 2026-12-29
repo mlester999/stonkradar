@@ -1,75 +1,87 @@
-# stonkradar
+# StonkRadar
 
-**StonkRadar helps you see what a Stonk.fun reward could be worth before you trade.** Track new launches, compare estimated net returns on a $25 SOL trade and see confirmed vault payouts in USDC equivalents. No wallet is needed to use the scanner.
+Watch new Stonk.fun coins, see which reward pots are filling up, and compare a $25 SOL trade with the cost of getting back out. **Auto trading starts off.** It uses a separate budget you choose and can lose the entire amount.
 
-![StonkRadar scanner with new launches, profit estimates and a selected vault](docs/dashboard.png)
+![StonkRadar showing launches, reward estimates and the selected coin](docs/dashboard.png)
 
-*Example from a live session. Numbers change with the market. Even the highest-ranked coin can show an estimated loss.*
+*Example from a live session. Figures change with the market. Even the first result can be an estimated loss.*
 
-## Start the app
+[Phone](docs/mobile.png) · [Tablet](docs/tablet.png) · [Guide](docs/guide-mobile.png) · [Auto trading](docs/auto-mobile.png)
 
-Keep the folder together. On an Apple Silicon Mac with macOS 13 or later, Python 3.9+ and Node.js 22+, open **StonkRadar.app** or **Start StonkRadar.command**. The local launcher is ad hoc signed. You can also start the server from this directory in a terminal.
+## Open the scanner
+
+Use an Apple Silicon Mac with macOS 13 or later, Python 3.9+ and Node.js 22. The included launcher is ad hoc signed. Keep the folder together and open **StonkRadar.app** or **Start StonkRadar.command**. You can also run the local server from the project directory on macOS or Linux.
 
 ```sh
 python3 -B serve.py --open
 ```
 
-Open [127.0.0.1:8788](http://127.0.0.1:8788/). Use a browser with a Solana wallet extension if you want to connect. Leave the server and tab running, and keep the computer awake. Control-C in the server terminal stops monitoring. No package installation is required to run the included bundles.
+Open [StonkRadar on this computer](http://127.0.0.1:8788/). Wallet extensions work in a browser where you installed them. The layout adapts to phone and tablet sizes. The server listens on this computer only. It does not publish a website to the network.
 
-## First five clicks
+## Your first look
 
-1. Open **How to use**. Simulate a deposit, change the number of qualifying holders and open a sample alert. The entire tour is practice.
-2. Start with **$4+**. Each row shows market cap, eligible holders, total pot and estimated net. The default sort puts confirmed two-way quotes first and orders them by estimated net. A red amount means the estimated reward falls short of costs.
-3. Try **Low cap → Awaiting deposit**. The default cap is $5,000. This view includes pots of $4 or more that still have less than $5 funded. **Funded now** finds vaults already at or above $5. Use the sliders to change the cap or limit the eligible holder count. A small market can be expensive or impossible to exit.
-4. Pick a coin. Check the mint, estimated share and break-even pot. **Vault history** shows gross payments across all recipients. USDC equivalents use reported payout prices when available, otherwise current prices. The actual reward can be a different asset.
-5. Choose **Alert at $4**. Set a watch level, enable the $5 follow-up or restrict notifications to positive funded estimates. Optionally turn on new-launch alerts and browser notifications. Tap a coin image or alert to open that mint. The bell reopens recent alerts.
+1. Open **How to use** or the **Guide** button. It explains the currently selected market. You can browse without connecting a wallet.
+2. Choose **Low cap**. **Awaiting deposit** shows pots with at least $4 in total and less than $5 funded. **Funded now** shows at least $5 in the vault. The default market cap limit is $5,000. The sliders change the limit and optionally restrict eligible holder count.
+3. Look at **$25 net**. It ranks dollar estimates from highest to lowest. The filter can limit the list to two-way SOL quotes. Upper bounds and missing values come last. Red means the estimated reward fails to cover costs. Check the mint address before picking a coin. Symbols repeat.
+4. Select a coin or tap an alert to see the calculation and vault history. The yellow bar is funded. Purple represents uncollected fees. A fresh $5 crossing is a signal to watch. The snapshot may already have happened.
+5. Use the bell for alert history and the alert settings for notification level, sound and browser notifications. Keep this tab open for browser alerts. **Manual trade** opens the coin on Stonk.fun.
 
-## What the scanner knows
+A low market cap does not guarantee a large share. The estimate weighs balances, so a single large holder can receive most of a payout. Thin liquidity can make a small coin especially expensive to exit.
 
-The yellow part of a pot is funded. Purple is uncollected. **$5 just funded** means a new deposit crossed the watch line. A payout may follow shortly. **Payout confirmed** means at least one holder payment is visible on Solana. It does not establish that your wallet got paid.
+## Use a separate trading budget
 
-The $5 watch line cannot predict the eligibility snapshot. A buy seconds before a transfer can miss the snapshot. No trade, payout, timing advantage or profit is guaranteed. Read [Stonk.fun’s reward conditions](https://stonkfun.xyz/rewards-disclaimer).
+**Live trading is experimental and has not been independently audited.** The server can make real trades without another wallet prompt while Auto is running. Only set aside funds you are prepared to lose.
 
-The board keeps its $25 comparison even if you edit the detail simulator. For each supported near-target market, the scanner groups token accounts by owner, excludes pool inventory and estimates the share held by wallets worth at least $20. With a connected wallet, the estimate accounts for your existing holdings.
+1. Choose **Auto trading** or **Auto** and connect your main Solana wallet. Connection shares your public address. It cannot move funds. The app supports detected Phantom, Backpack, OKX and other compatible Wallet Standard providers. Funding requires Solana v0 transaction signing.
+2. Enter your total budget. The app converts it to an exact amount of SOL. It requires at least $25 in SOL plus 0.02 SOL for account deposits and network fees. Your main wallet also pays the network fee on the single funding transfer. Review the market cap and optional holder limits. Auto scans supported markets across the list. It is independent of the currently selected coin.
+3. Create a **new budget password**. Never enter a seed phrase, private key or wallet password. Download the encrypted backup, then select that file and verify it with your new password. Keep the file and password separately. The password cannot be reset.
+4. Check the SOL amount, the trading address, the original return address and all limits. Read the consent text. **Approve & start** asks your main wallet for one ordinary SOL transfer. Reject any unexpected amount, address or permission.
+5. Look for **Watching** after Solana confirms funding. No more main-wallet approvals are needed for trades from that budget. The bot never tops itself up from the main wallet. Proceeds are reusable, so total turnover over time may exceed the initial deposit.
 
-- Extra reward is the estimated increase in your eligible share times 97.5% of the pot. The remaining 2.5% models operating costs.
-- Net is extra reward minus the higher of the pool fee floor and the estimated round-trip loss from two Jupiter quotes, less 0.00003 SOL in network costs and your selected extras.
-- The displayed pot can include pending fees. Positive alerts and automatic entry require the funded portion alone to cover costs. **Pool est.** uses current pool reserves and fees while quotes rotate. It excludes the cost of converting SOL to the paired asset and cannot verify an exit. An estimate marked **≤** is a fee-only ceiling without a verified exit. Quoting, holder scans and asset prices can be delayed.
-- Quotes model current liquidity. They cannot predict price moves, fees on failed transactions, new holders, swap results, reward conversion costs or the actual allocation. Add extra costs under **Edit costs**. Order review includes wallet-specific account funding. If the sale alone needs a new USDC account, the profit check also deducts the SOL needed to open it. The app stops if the simulated funding exceeds the amount reviewed for either swap.
+A transaction’s blockhash expires. The budget has no 55-second trading timer. Each swap is built with a recent blockhash at the time of the decision. [Solana confirmation and expiry](https://solana.com/developers/docs/core/transactions/confirmation)
 
-## Wallets and optional trades
+### What triggers a trade
 
-**Trading starts off.** Manual trade opens the exact mint on Stonk.fun. Connecting exposes a public account for balance estimates. No connection grants spending permission. Never enter a seed phrase or private key. Phantom, OKX, Backpack and other Solana Wallet Standard providers can appear in the picker. Signing and silent reconnection depend on the provider.
+- **Buy** requires a confirmed fee deposit that takes the registered reward vault from below $5 to at least $5. Old balances, a price-only increase, uncollected fees and an unrelated transfer cannot trigger it. The bot checks the actual Stonk.fun program instruction, holder balances, cap, prices, two-way route, costs, minimum receive amounts and a buy simulation. It skips an entry when any check fails. It accepts only a fresh deposit within seven seconds of its block time. This is an age limit, never a countdown.
+- **Size** is approximately $25 in SOL at the verified price, rounded down to whole lamports. Only one position may be open. Estimated net must remain positive on the funded reward alone. The bot ignores your main wallet’s holdings when calculating its own share. The manual estimate can differ.
+- **Sell** requires a confirmed payment from that same vault into the trading account’s paired-token account after the buy. The bot checks that its position still equals the exact amount bought. It then requests a fresh SOL route, simulates the sale and attempts to sell only that position. The 0.5% slippage tolerance applies to the fresh exit quote. It does not limit how far the coin can fall before the quote.
+- **Reward** stays in the paired asset. After the sale, the bot forwards the verified credit to your original main wallet and reuses the remaining SOL. No reward means the position can remain open indefinitely. A same-coin reward, unexpected balance change, missing route, failed transaction or unresolved confirmation can pause trading. Review the position before resuming.
+- **Stop** prevents new submissions. Transactions already sent can still settle. You can stop from the scanner even after disconnecting the main wallet. **Restart** rechecks the existing budget. A server restart never turns trading back on by itself.
 
-For a one-time order, pick **Auto trade** on a specific coin. Review the mint, SOL amount, exact coin amount and proceeds floor before approving in a compatible wallet. The app uses mainnet. Review and signing take time.
+Keep the local server running, the computer awake and the network connected. Closing or refreshing the tab does not stop a funded bot. Your main wallet connection can be restored silently on refresh when the provider allows it. It signs out after 24 hours without user input. This is separate from Auto.
 
-| Mode | What a separate approval permits |
-| --- | --- |
-| Buy only | One buy of up to $25 worth of SOL at review, plus account funding and fees. A fresh confirmed deposit must cross $5 from below after approval. The funded net, quote, current balance, cap and holder limits are checked again. |
-| Sell holdings | One sale for SOL of the whole approved balance of this mint, including prior holdings, after a verified separate reward reaches this wallet. |
-| Buy + sell | Both exact transactions in a single short session. The reward must be verified in a later slot after the buy confirms. The separate reward stays in the wallet. |
+## Return or recover funds
 
-The browser watches for at most 55 seconds from message preparation, and [Solana block expiry](https://solana.com/developers/cookbook/transactions/confirmation) can end the window sooner. It never renews or resubmits automatically. Timing checks run in the browser. An approved signature could be valid on-chain until its blockhash expires. Cancelling, reloading, disconnecting or closing the page discards unsent approvals. A transaction already sent can still settle.
+- Choose **Stop → Return funds**. Review the original destination and confirm. Remaining SOL after fees and all supported tokens in the trading account go to that address. An open position returns as tokens. Returning ends trading for that budget. Keep the backup for late payments.
+- If a token is frozen or cannot be returned, **Can’t return a token? → Review SOL-only return** lets you recover native SOL separately. This leaves tokens behind. Recovering them later may require adding SOL for fees. A transfer may also fail if funds cannot cover account deposits.
+- If a transaction is pending, open the signature on Solscan and use **Check status**. The worker records the signature before sending and will not automatically resubmit an uncertain payment. If the blockhash has expired and the result is still unknown, it permits recovery only.
+- After restarting, unlock the saved budget with its password. On a replacement computer, stop the original instance first, open **Auto → Restore backup** and choose the encrypted file. A restored backup can only return funds to the original address. A lost password or loss of both file copies can permanently prevent recovery.
+- The local encrypted file is `~/Library/Application Support/StonkRadar/budget-v1.json` on macOS or `~/.local/share/stonkradar/budget-v1.json` on Linux. Keep it outside source control. Closing an empty budget archives its encrypted file locally. If the active file is damaged, quit the server, preserve it under another name and restore the verified backup.
 
-If a wallet cannot simulate the future sale, decline and review the legs separately. A changed balance, unsupported route, missing or same-asset reward, network delay, expired approval or failed minimum-output check can leave the coin unsold. Check the wallet after any stop or timeout. The exact balance is fixed at approval. Consolidation supports up to five nonzero accounts of that mint with ordinary, undelegated ownership.
+## How the numbers work
 
-## Coverage and privacy
+StonkRadar uses a $20 eligibility assumption, an estimated 2.5% operating deduction and a $5 watch target. Actual distribution timing, asset, eligibility and amounts can change. Stonk.fun may pay in the coin itself, delay a round or skip it. [Stonk.fun reward terms](https://stonkfun.xyz/rewards-disclaimer)
 
-The loopback server merges confirmed [Solana launch logs](https://solana.com/developers/docs/rpc/websocket/logssubscribe) with [Stonk.fun feeds](https://stonkfun.xyz/developers). Up to 70 recent launches and 130 prioritized trading-fee markets are displayed. You can search by full mint and star up to 25 coins. The scanner supports 0.3% and 1% trading-fee rewards on verified curves and supported graduated pools. Graduated pots use funded balances only. Standard and transfer-tax launches have different rules.
+The scanner estimates your extra share of the total pot after adding the purchase. It subtracts the larger of the pool fee floor and the loss from current round-trip SOL quotes, plus a network allowance and configured extras. A pool estimate omits SOL conversion. An upper bound uses minimum known costs. Neither qualifies for Auto. The final Auto check also accounts for slippage, simulated account funding, possible exit account deposits and forwarding the reward. Historical vault amounts cover all recipients. The USDC equivalent is an estimate.
 
-Coverage is bounded. Public RPC and API limits, indexing delays, background browser throttling and sleep can delay or prevent updates. Stale readings leave the rankings. If Jupiter is unavailable, Stonk.fun prices can still support estimates. Unverified quotes cannot arm a buy. The scanner budgets 22 background calls per minute across [Jupiter’s keyless APIs](https://developers.jup.ag/docs/portal/rate-limits) to leave room for order review. Repeated reviews, other apps or multiple scanner processes can still reach the limit. The scanner uses anonymous [Jupiter Swap V2](https://developers.jup.ag/docs/swap/migration) orders to compare routes. These indicative quotes can include an aggregator fee. Wallet review uses V2 Build for exact swap instructions, checks account ownership and verifies the approved amounts independently. The final profit check uses the higher of the estimated and reviewed costs.
+The scanner prioritizes recent launches, watchlist entries, near-target pots and active pools. It monitors up to 130 trading-fee markets at a time. Some launches, routes, prices or balances may be missing or delayed. Up to six near-target vaults receive direct Solana subscriptions while Auto watches. Polling continues alongside notifications. Public services can rate-limit requests. Missing fresh data prevents entries. There is no guarantee of arriving before another trader, qualifying for a payout, finding an exit or making a profit.
 
-Only one local tab can control a connected wallet. The tab stores the provider name and last activity time in session storage to request silent reconnection after refresh. Inactivity signs you out after 24 hours. Market updates do not reset the timer. The app keeps your selected account and balance in memory. Orders never reconnect. The extension controls its own permissions separately. Display preferences, the first-run flag and wallet permissions can have different lifetimes. The watchlist, alert history and scanner settings are shared by local tabs and reset on server restart.
+## Privacy and local controls
 
-Public market requests go to Solana, Stonk.fun and Jupiter. Token images can contact the listed image hosts. Ordinary comparison quotes omit the wallet address. Order review shares the public account with quote and RPC providers. Confirmed transactions are public. This is an independent tool, unaffiliated with Stonk.fun or the wallets.
+- The browser keeps a provider hint and activity timestamp in session storage for refresh. An unlocked budget also uses a temporary control token in this tab. A stopped, inactive budget locks after ten minutes. A running bot needs access to its own signing key in the local worker’s memory.
+- The independent trading key and transaction journal are encrypted at rest using scrypt and AES-256-GCM. Secrets never belong in the repository. Only run this app on a trusted computer. The local server receives the budget password to unlock the file. It never requests your main wallet’s secret. [Node.js crypto](https://nodejs.org/docs/latest-v22.x/api/crypto.html)
+- Public blockchain transfers are visible. Stonk.fun supplies market data. Solana receives public account reads, simulations and submitted transactions. Jupiter receives market and quote inputs and the separate trading address when building a route. Images may be requested from permitted token hosts. [Stonk.fun API](https://stonkfun.xyz/developers) and [Jupiter swap builds](https://developers.jup.ag/docs/swap/build)
+- Keep the server on loopback. Do not expose it with a tunnel, host it publicly or share your trading account between running copies. The protections assume a trusted local installation and browser. The tool is independent of Stonk.fun.
 
-## Build and verify
+## Development
+
+The release includes built JavaScript. Node.js 22 and Python 3.9+ run the local app and the offline test suite without a dependency install. Rebuild generated scripts with the locked dependencies after changing `client/` or `fee-source.mjs`.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
 npm test
-STONK_LIVE_TEST=1 python3 -B -m unittest discover
+npm ci
+npm run build
+STONK_LIVE_TEST=1 npm test
 ```
 
-The final command adds a live, read-only Solana check. The order tests use synthetic balances and events and have no network broadcast path. Browser sources live in `client/`. The built files are `solana.js`, `registry.js` and `fees.cjs`. The macOS launcher source is `Launcher.swift`. Dependency and artwork credits are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), [icons/SOURCES.txt](icons/SOURCES.txt), [Logo.md](Logo.md) and the included license files.
+The optional live test reads a public Solana launch. Trading tests use local fixtures and generated test identities. They never broadcast a real transaction. Source and bundled library notices are included.

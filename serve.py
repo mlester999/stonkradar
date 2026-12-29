@@ -1,9 +1,10 @@
 """StonkRadar • loopback-only dashboard with a shared read-only market worker."""
 import argparse, collections, json, pathlib, signal, subprocess, sys, threading, time, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import market,common,re,order_rpc
+import market,common,re,bot_service
 ROOT=pathlib.Path(__file__).resolve().parent
 app=market.Scanner()
+bot=bot_service.BotService(app)
 guard=app.cv
 stop=app.stop
 clients=app.clients
@@ -20,7 +21,7 @@ class API(BaseHTTPRequestHandler):
             self.send_header('Content-Type',mime)
             self.send_header('Cache-Control','no-store')
             self.send_header('X-Content-Type-Options','nosniff')
-            self.send_header('Content-Security-Policy',f"default-src 'self'; font-src 'self'; img-src 'self' data: https://*.mainnet-1.datasprite-cdn.com {' '.join('https://'+x for x in market.CDN)}; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' wss://api.mainnet-beta.solana.com https://api.jup.ag; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+            self.send_header('Content-Security-Policy',f"default-src 'self'; font-src 'self'; img-src 'self' data: https://*.mainnet-1.datasprite-cdn.com {' '.join('https://'+x for x in market.CDN)}; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
             self.send_header('Referrer-Policy','no-referrer')
             self.send_header('Content-Length',str(len(payload)))
             self.end_headers()
@@ -31,9 +32,9 @@ class API(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid():return self.respond({},403)
         path=self.path.partition('?')[0]
-        if path=='/health':return self.respond(dict(app="StonkRadar",version=2))
+        if path=='/health':return self.respond(dict(app="StonkRadar",version=3))
         if path=='/api/state':
-            with guard:payload=encode(app.snapshot())
+            with guard:payload=encode(dict(app.snapshot(),bot=bot.public()))
             return self.respond(payload)
         if path=='/api/live':
             client=self.path.partition('?')[2]
@@ -52,7 +53,7 @@ class API(BaseHTTPRequestHandler):
                     with guard:
                         guard.wait_for(lambda:app.seq!=last or stop.is_set(),timeout=5)
                         if stop.is_set():break
-                        line=b': keepalive\n\n' if app.seq==last else b'data: '+encode(app.snapshot(client))+b'\n\n'
+                        line=b': keepalive\n\n' if app.seq==last else b'data: '+encode(dict(app.snapshot(client),bot=bot.public()))+b'\n\n'
                         last=app.seq
                     self.wfile.write(line)
                     self.wfile.flush()
@@ -70,7 +71,7 @@ class API(BaseHTTPRequestHandler):
         for file in ('geist','geist-mono','space-grotesk'):
             assets['/'+file+'.woff2']=(file+'.woff2','font/woff2')
         assets['/stonkradar.png']=('stonkradar.png','image/png')
-        for asset in ('registry.js','wallet.js','decisions.js','experience.js','solana.js','order.js','trade.js'):
+        for asset in ('registry.js','wallet.js','decisions.js','experience.js','solana.js','bot.js'):
             assets['/'+asset]=(asset,'text/javascript; charset=utf-8')
         if re.fullmatch(r'/icons/[a-z0-9_-]+[.](png|svg|webp)',path) and (ROOT/path[1:]).is_file():
             assets[path]=(path[1:],'image/'+('svg+xml' if path.endswith('.svg') else path.split('.')[-1]))
@@ -81,10 +82,10 @@ class API(BaseHTTPRequestHandler):
         self.close_connection=True
         if not self.valid() or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('Content-Type')!='application/json':
             return self.respond({},403)
-        if self.path not in ['/api/settings','/api/wallet','/api/select','/api/pin','/api/activity','/api/order-rpc']:return self.respond({},404)
+        if self.path not in ['/api/settings','/api/wallet','/api/select','/api/pin','/api/activity','/api/bot']:return self.respond({},404)
         try:
             size=int(self.headers['Content-Length'])
-            if not 0<size<(8500 if self.path=='/api/order-rpc' else 2500):raise ValueError()
+            if not 0<size<(69000 if self.path=='/api/bot' else 2500):raise ValueError()
             changes=json.loads(self.rfile.read(size))
             client=self.headers.get('X-Client','')
             if not isinstance(changes,dict):raise ValueError()
@@ -92,19 +93,14 @@ class API(BaseHTTPRequestHandler):
             if self.path in ('/api/select','/api/pin') and not common.valid_wallet(mint):raise ValueError()
             with guard:
                 app.expire_idle()
-                if not client or not clients.get(client):return self.respond({'error':'Wait for the live feed and try again.'},409)
-                if app.owner and app.owner!=client:return self.respond({'error':'A wallet is active in another tab.'},409)
+                if not clients.get(client) and not (self.path=='/api/bot' and changes.get('action')=='stop'):return self.respond({'error':'Wait for the live feed and try again.'},409)
+                if self.path!='/api/bot' and app.owner and app.owner!=client:return self.respond({'error':'A wallet is active in another tab.'},409)
                 fetch=self.path=='/api/select' and mint not in app.rows
-            if self.path=='/api/order-rpc':
-                with guard:
-                    if not app.owner or app.owner!=client or not app.wallet:
-                        return self.respond({'error':'Connect a wallet in this tab first.'},403)
-                    owner=app.wallet
-                    selected=app.selected()
-                try:return self.respond(order_rpc.execute(changes,owner,selected))
-                except order_rpc.OrderUnavailable as e:return self.respond({'error':str(e)},503)
-                except (TypeError,KeyError,ValueError,OverflowError,AttributeError):
-                    return self.respond({'error':'The order no longer matches this wallet or market.'},400)
+            if self.path=='/api/bot':
+                try:return self.respond(bot.execute(changes,client))
+                except bot_service.Unavailable as e:return self.respond({'error':str(e)},409)
+                except (OSError,subprocess.SubprocessError):
+                    return self.respond({'error':'The budget process is unavailable. Check the account before trying again.'},503)
             if fetch:
                 try:
                     if not app.fetch('lookup',market.SF+'tokens/'+mint):raise ValueError()
@@ -187,5 +183,6 @@ if __name__=='__main__':
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:
+        bot.close()
         app.close()
         server.server_close()

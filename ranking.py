@@ -264,6 +264,15 @@ class Book:
             m=r['mint'];active=m==a.active
             warm=r['pot']<min(NEAR,a.cfg['threshold']) and m not in a.pins
             small=(r.get('cap') or math.inf)<=5000
+            # While funded, prefer pools approaching a crossing inside the user's
+            # limits. These prices only prime the cache. The worker rechecks everything.
+            limits=getattr(a,'bot_limits',None)
+            rank=r.get('rank') or {}
+            cap=rank.get('cap') or r.get('cap')
+            holders=rank.get('wallets')
+            candidate=bool(limits and not getattr(a,'bot_mint','') and not r.get('unregistered') and
+                (r.get('pot') or 0)>=3.75 and (r.get('funded') or 0)<5 and
+                cap and 0<cap<=limits['cap'] and (holders is None or limits['holders'] is None or 0<holders<=limits['holders']))
             sizes=[FIXED_BUY]
             if active and a.cfg['buy']!=FIXED_BUY:sizes.insert(0,a.cfg['buy'])
             for amount in (sizes if job=='quote' else [0]):
@@ -275,6 +284,7 @@ class Book:
                 age=now-last
                 period=(6 if active else 14 if small else 22) if job=='scan' else (12 if active and a.owner else 25 if active else 28 if small else 36)
                 if warm and not active:period=36
+                if candidate and (job=='scan' or amount==FIXED_BUY):period=8 if job=='scan' else 15.4
                 if job=='scan' and r.get('rank',{}).get('reason','').startswith('Supply changed'):
                     period=3 if active else min(8,period)
                 if age<period:continue
@@ -291,6 +301,13 @@ class Book:
                     if not warm and not r.get('unregistered') and (rank.get('net') or 0)>0:priority+=14
                     if last and age>=90:priority+=50
                 elif active and last and not warm and age>=9:priority+=50
+                if candidate and (job=='scan' or amount==FIXED_BUY):
+                    # A modeled loss may improve when a larger deposit lands. Keep
+                    # a rotation for other markets instead of starving the entire list.
+                    priority+=22 if job=='scan' else 92
+                    if (rank.get('net') or 0)>0 or (rank.get('required') or math.inf)<7:
+                        priority+=80
+                    if job=='quote' and not holders:priority-=68
                 scores.append((priority,-abs(5-r['pot']),k,r.copy()))
         if scores:
             _,_,k,r=max(scores,key=lambda item:item[:2])

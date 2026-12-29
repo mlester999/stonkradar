@@ -41,11 +41,13 @@ function signalFor(r,s){
  if(!s.covered)return ['gold','Check costs']
  return ['good','Est. gain']
 }
-function rankLevel(r){
- const q=currentRank(r)
- if(!finite(q?.net))return 4
- if(!q.quoted)return q.modeled?2:3
- return q.confirmed?0:1
+function byNet(a,b){
+ // Pool estimates and two-way quotes have comparable dollar amounts. A ceiling
+ // on a missing route is only a bound and goes below actual estimates.
+ const x=currentRank(a),y=currentRank(b)
+ const tier=q=>!finite(q?.net)?3:q.quoted||q.modeled?0:q.net<0?1:2
+ return tier(x)-tier(y)||((y?.net??-Infinity)-(x?.net??-Infinity))||
+   Number(!!y?.confirmed)-Number(!!x?.confirmed)||b.pot-a.pot||b.created-a.created
 }
 function rankedCoin(r){
  const s=currentRank(r),ok=fresh(r),has=finite(s?.net),price=has&&s.quoted
@@ -78,11 +80,12 @@ function renderRanking(pots){
  const low=eligible.filter(r=>capOf(r)>0&&capOf(r)<=limit)
  const early=low.filter(r=>r.pot>=4&&!fundedTarget(r))
  $('smallMode').hidden=seg!=='small'
+ const smallFunded=low.filter(fundedTarget)
  text('qtyEarly',early.length)
- const groups={profit:eligible.filter(r=>r.pot>=4),hit,small:smallMode==='early'?early:low.filter(fundedTarget),all:eligible}
- for(let [key,id] of Object.entries({profit:'qtyProfit',hit:'qtyHit',small:'qtySmall',all:'qtyAll'}))text(id,groups[key].length)
+ text('qtyFundedSmall',smallFunded.length)
+ const groups={profit:eligible.filter(r=>r.pot>=4),hit,small:smallMode==='early'?early:smallFunded,all:eligible}
+ for(let [key,id] of Object.entries({profit:'qtyProfit',hit:'qtyHit',small:'qtySmall',all:'qtyAll'}))text(id,key==='small'?smallFunded.length+early.length:groups[key].length)
  const rank=groups[seg],sort=$('sort').value
- const byNet=(a,b)=>rankLevel(a)-rankLevel(b)||((currentRank(b)?.net??-Infinity)-(currentRank(a)?.net??-Infinity))||b.pot-a.pot||b.created-a.created
  rank.sort((a,b)=>sort==='cap'?((capOf(a)||Infinity)-(capOf(b)||Infinity)||byNet(a,b)):sort==='pot'?(b.pot-a.pot||byNet(a,b)):sort==='holders'?((currentRank(a)?.wallets??Infinity)-(currentRank(b)?.wallets??Infinity)||byNet(a,b)):byNet(a,b))
  if(hoverOrder?.length){
    const seen=new Map(hoverOrder.map((m,i)=>[m,i]))

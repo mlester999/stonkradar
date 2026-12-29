@@ -35,7 +35,7 @@ function page(name,storage=new Map(),at=initial){
  else window.walletRegistry={on(){},get:()=>[{name,chains:accounts[0].chains,accounts,features:{
   'standard:connect':{connect},'standard:disconnect':{disconnect}
  }}]}
- window.orders={stop:reason=>stops.push(reason)}
+ window.botPanel={cancelFunding:reason=>stops.push(reason)}
  const post=async(path,body)=>{
    messages.push({path,...body})
    if(path==='wallet')data.connected=!!body.address

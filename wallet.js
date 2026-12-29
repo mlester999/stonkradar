@@ -77,7 +77,7 @@ function sendAddress(address,at=Date.now()){
  return lastRequest
 }
 function clearLocal(preserve=false){
- window.orders?.stop('Wallet session ended.')
+ window.botPanel?.cancelFunding('Wallet session ended.')
  if(!preserve){forgetHint();restoreDone=true}
  lastAction=0
  for(const row of data.rows)delete row.rank
@@ -99,13 +99,13 @@ function disconnect(switchWallet=false,notifyProvider=true){
  if(notifyProvider&&w){
   try{const x=w.std?w.std.features['standard:disconnect']?.disconnect?.():w.direct?.disconnect?.();Promise.resolve(x).catch(()=>{})}catch{}
  }
- if(!switchWallet)toast('Wallet disconnected','The calculator is back to manual mode.')
+ if(!switchWallet)toast('Wallet disconnected','Balance access ended. A funded bot runs separately.')
 }
 function onChange(addr){
  if(!linked)return
  if(!addr){disconnect(false,false);return}
  if(addr===activeAddr)return
- window.orders?.stop('Wallet account changed.')
+ window.botPanel?.cancelFunding('Wallet account changed.')
  state={};data.state=state
  for(const row of data.rows)delete row.rank
  data.connected=false
@@ -196,7 +196,7 @@ function saveHint(force=false){
 function expire(){
  if(!linked||Date.now()-lastAction<DAY)return false
  disconnect(false,true)
- toast('Wallet signed out','24 hours passed without activity. Auto trading is off.',8)
+ toast('Wallet signed out','24 hours passed without activity. Check Auto to manage a separate budget.',8)
  return true
 }
 function activityTick(e){
@@ -245,13 +245,13 @@ async function restoreWallet(){
    if(serial!==attempt||linked||busy||!getHint()||dialog.open){if(!linked&&!busy)sendAddress(null).catch(()=>{});return}
    linked=w;activeAddr=addr;serverAck=!!data.connected;lastAction=pref.at;lastBeat=lastAction
    subscribe(w);draw();restoreDone=true
-   toast(w.name+' reconnected','Public balance restored. Auto trading is off.')
+   toast(w.name+' reconnected','Public balance restored. Check Auto for your trading budget.')
  }catch{
    if(serial===attempt){
      if(linked){clearLocal();sendAddress(null).catch(()=>{})}
      if(!data.elsewhere){
        restoreDone=true;forgetHint()
-       toast('Reconnect your wallet','Unlock the extension and choose Connect wallet. No orders are active.',7)
+       toast('Reconnect your wallet','Unlock the extension and choose Connect wallet.',7)
      }
    }
  }finally{restoring=false}
@@ -269,10 +269,10 @@ window.addEventListener('pagehide',()=>{
    clearLocal(true)
  }else attempt++
 })
-// signTransaction is used only by the explicit, one-time order confirmation flow.
+// signTransaction is used only by the explicit, one-time SOL budget transfer.
 // Never request signMessage, delegated transfer authority, or signAndSendTransaction.
 function assertWallet(owner){
- if(expire()||!linked||!serverAck||!data.connected||activeAddr!==owner)throw Error('Wallet changed. Review the order again.')
+ if(expire()||!linked||!serverAck||!data.connected||activeAddr!==owner)throw Error('Wallet changed. Review the budget again.')
 }
 function signingFeature(w){
  return w.std?w.std.features?.['solana:signTransaction']?.signTransaction:w.direct?.signTransaction
@@ -284,8 +284,9 @@ window.srWallet=Object.freeze({
  },
  async signOnly(owner,transactions,stillArming){
    assertWallet(owner)
+   if(transactions.length!==1||!stillArming())throw Error('Review a single budget transfer first.')
    const w=linked
-   if(!signingFeature(w))throw Error('This wallet cannot pre-sign transactions. Use a compatible extension.')
+   if(!signingFeature(w))throw Error('This wallet cannot sign the budget transfer. Choose a supported Solana wallet.')
    let bytes=[]
    if(w.std){
      const account=w.std.accounts?.find(a=>a.address===owner&&a.chains?.includes('solana:mainnet'))
@@ -298,16 +299,10 @@ window.srWallet=Object.freeze({
    }else{
      const p=w.direct
      if(p.publicKey&&asAddress(p.publicKey)!==owner)throw Error('Select the approved wallet and try again.')
-     if(transactions.length>1&&typeof p.signAllTransactions==='function'){
-       bytes=(await p.signAllTransactions(transactions)).map(t=>t.serialize())
-     }else for(const t of transactions){
-       assertWallet(owner)
-       if(!stillArming())throw Error('Order cancelled.')
-       bytes.push((await p.signTransaction(t)).serialize())
-     }
+     bytes=[(await p.signTransaction(transactions[0])).serialize()]
    }
    assertWallet(owner)
-   if(bytes.length!==transactions.length)throw Error('Some transactions were not signed. No order was armed.')
+   if(bytes.length!==transactions.length)throw Error('The budget transfer was not approved.')
    return bytes.map(v=>Uint8Array.from(v))
  }
 })

@@ -1,6 +1,5 @@
 'use strict'
 function openAlert(mint){
- if(window.orders?.locked(mint))return
  for(const card of Array.from($('flashStack').children))if(card.dataset.coin===mint)card.remove()
  selectMint(mint,true)
 }
@@ -39,94 +38,34 @@ function coinAlert(event,test=false){
 }
 setInterval(()=>{for(const n of $('flashStack').children)n.findNet?.()},800)
 document.addEventListener('click',e=>{if(e.target.closest('[data-reset-list]'))jumpToPots('all')})
-// A self-contained practice round. This tour never invokes a wallet, trade or network method.
-const walkthrough=[
- {
-  title:'Who gets a reward?',
-  body:'Some Stonk.fun coins put a share of trading fees into a pot. Wallets holding at least $20 of the coin can qualify. Larger balances get a larger share.',
-  tip:'A snapshot is the moment Stonk.fun checks balances. It can happen before you see a payment. The exact time is unknown.',
-  button:'Check the math'
- },
- {
-  title:'Would $25 earn anything?',
-  body:'We estimate your extra reward and subtract the cost to buy and sell. In this example your buy adds $24 of holdings. Each other eligible wallet holds $48.',
-  tip:'Try fewer holders. The pot stays the same. A small market cap alone can’t guarantee a profit or a cheap exit.',
-  button:'Try an alert'
- },
- {
-  title:'What does an alert mean?',
-  body:'Tap the practice alert to open its coin. Live alerts work the same way. Check the short address under the name, since different coins can have the same name.',
-  tip:'You can watch from $4. A fresh $5 deposit gets a separate alert. Your place in the snapshot is never guaranteed.',
-  button:'Choose a view'
- },
- {
-  title:'Where do you want to start?',
-  body:'Pick a starting view. The scanner ranks a $25 buy in SOL by estimated net. The best quote can still be a loss. You can change the view anytime.',
-  tip:'The bell reopens alerts. The sliders set your cap and holder limits. Choose How to use to practice again.',
-  button:'Open scanner'
+// The guide reads the selected market. It never inserts synthetic prices or triggers an order.
+;(()=>{
+ const dialog=$('welcome')
+ const topics=[
+   ['radar','Find a coin','Low cap starts at $5K or less. Choose Awaiting deposit for a pot near $5. Check the mint because tickers repeat.'],
+   ['target','Watch the funded amount','Yellow is in the vault. Purple is pending. A fresh deposit past $5 can precede a payout. The snapshot may already have happened.'],
+   ['people','Read your share','Holders with $20 or more may qualify. Your share depends on how much they own. A small market can still be costly to exit.'],
+   ['bolt','Set a trading budget','Auto uses only the SOL you set aside. It buys one coin at a time, then waits for its own reward before selling. A missed payout can leave the coin unsold.']
+ ]
+ function drawGuide(){
+   if(!dialog.open)return
+   const r=index.get(data.active),q=r&&fee(r)&&currentRank(r)
+   const active=r&&fresh(r)
+   const shown=active&&q&&finite(q.net)
+   const tone=shown?(q.net<0?'bad':q.covered?'good':'gold'):''
+   const share=shown?(q.quoted?'':q.modeled?'≈ ':'≤ ')+signed(q.net):'—'
+   const math=shown?(q.quoted||q.modeled?dollars(q.reward)+' extra reward − '+dollars(q.costs)+' estimated costs':'No verified route. This number is a ceiling.'):r&&fee(r)?'Checking this market’s vault, holders and price.':'Choose a trading-fee coin to see an estimate.'
+   batch('guideMarket',r?`<div class="between"><div class="row">${picture(r,'tiny')}<span class="coin"><b class="trunc">${esc(r.symbol)}</b><small>${short(r.mint)}</small></span></div>
+   <span class="guideNet ${tone}"><strong>${share}</strong><small>${shown&&q.modeled?'Pool estimate':'Est. net on $25'}</small></span></div>
+   <p>${esc(math)}</p>
+   ${active?`<div class="rail"><span style="width:${portion(r.funded)}%"></span><em style="width:${Math.max(0,portion(r.pot)-portion(r.funded))}%"></em></div><div class="guideLegend"><span>${r.unregistered?'Vault unverified':dollars(r.funded)+' funded'}</span><span>${finite(r.fees)?dollars(r.fees)+' pending':'Funded only'}</span></div>`:''}`:'Waiting for live markets…')
  }
-]
-let step=0,practiceFunded=false,practiceHolders=42,practiceAlert=false,firstView='profit'
-function exercise(i){
- const demo=`<div class="practiceLabel"><span>${icon('shield')}Practice only</span><span>No wallet needed</span></div>`
- if(i===0)return demo+`<div class="tourPreview"><div class="between"><strong>Example reward pot</strong><b>$5.75</b></div>
- <div class="rail"><span style="width:${practiceFunded?100:74}%"></span><em style="width:${practiceFunded?0:26}%"></em></div>
- <div class="legend"><span><i></i>Funded <b>${practiceFunded?'$5.75':'$4.25'}</b></span><span><i></i>Pending <b>${practiceFunded?'$0.00':'$1.50'}</b></span></div>
- <div class="learnText">${practiceFunded?'The vault now holds $5.75. A payout may follow shortly. Only a confirmed payment means rewards actually went out.':'Only $4.25 is in the vault. The other $1.50 is still waiting to be collected.'}</div>
- <button class="trial" id="tryDeposit">${practiceFunded?icon('refresh')+' Replay deposit':'Simulate a $1.50 deposit '+icon('right')}</button></div>`
- if(i===1){
-  const share=24/(practiceHolders*48+24)
-  const gain=5.75*.975*share,margin=gain-1.18
-  return demo+`<div class="tourPreview"><div class="between"><strong>$5.75 funded</strong><span>Your share · ${percent(share)}</span></div>
-  <div class="practiceChips">${[42,2,1].map(x=>`<button aria-pressed="${practiceHolders===x}" data-split="${x}">${x} holder${x===1?'':'s'}</button>`).join('')}</div>
-  <div class="demoPrices"><span><b>${dollars(gain)}</b>Reward</span><em>−</em><span><b>$1.18</b>Costs</span><em>=</em><span class="${margin>0?'good':'bad'}"><b>${signed(margin)}</b>Est. ${margin>0?'gain':'loss'}</span></div>
-  <div class="learnText">${margin>0?'Costs are covered only if the payout comes through and prices hold.':practiceHolders===42?'Even with $5.75 funded, the reward would cover only a few cents of your costs.':'Even with just two other holders, the reward falls short.'}</div></div>`
+ window.drawGuide=drawGuide
+ $('guide').onclick=()=>{
+   batch('walk',`<div class="guideIntro"><div class="guideLabel">Selected coin</div><div id="guideMarket"></div></div>
+   <div class="guideRows">${topics.map(([i,t,s])=>`<div class="guideRow"><div class="guideIcon">${icon(i)}</div><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div>`)
+   dialog.showModal();drawGuide();$('walk').scrollTop=0
  }
- if(i===2)return demo+(practiceAlert?`<div class="tourPreview demoOpened"><div class="between"><strong>DEMO · Demo…1234</strong><button id="tryAlert" class="link">Replay</button></div>
- <div class="demoStatus">${icon('pulse')} Payout started 3s ago</div>
- <div class="between"><span>All holders · one transfer</span><b>≈ 5.75 USDC</b></div>
- <div class="learnText">This example shows the total sent from the vault. Your own reward can be much smaller. Live transfers appear in Vault history.</div></div>`:`<button class="demoAlert tourPreview" id="tryAlert"><span class="demoToken"><img width="32" height="32" alt="" src="/stonkradar.png"></span><span class="coin"><span class="sym">DEMO <small>Demo…1234</small></span><b>$5 just funded</b><span>Payout may follow shortly</span></span>${icon('right')}</button>`)
- return `<div class="sampleViews">${[['profit','$4+','Near the target and above'],['hit','$5 funded','Only money already in the vault'],['small','Low cap','$5 funded and a cap up to $5,000']].map(([k,title,sub])=>`<button data-first="${k}" aria-pressed="${firstView===k}"><b>${title}</b><span>${sub}</span>${icon('check')}</button>`).join('')}</div><div class="safetyArt">${icon('lock')}<span><strong>Trading starts off</strong>Manual trade opens Stonk.fun. Connecting is read-only. Each auto order needs separate wallet approval. A sell includes all approved holdings of the coin. The reward stays in your wallet.</span></div>`
-}
-function repaintExercise(){
- const id=document.activeElement?.id,split=document.activeElement?.dataset.split,first=document.activeElement?.dataset.first
- batch('exercise',exercise(step))
- const target=id?$(id):split?document.querySelector(`[data-split="${split}"]`):first?document.querySelector(`[data-first="${first}"]`):null
- target?.focus({preventScroll:true})
-}
-function tour(page=0){
- if(!$('welcome').open){practiceFunded=false;practiceHolders=42;practiceAlert=false;firstView=['profit','hit','small'].includes(seg)?seg:'profit'}
- step=page
- const item=walkthrough[page]
- text('chapter',`${page+1} / ${walkthrough.length}`)
- batch('walk',`<h2 id="guideTitle">${item.title}</h2><p>${item.body}</p><div id="exercise" aria-live="polite"></div><p class="guideTip">${item.tip}</p>`)
- repaintExercise()
- batch('dots',walkthrough.map((x,i)=>`<button aria-label="Step ${i+1}" data-walk="${i}" class="${i===page?'on':''}"></button>`).join(''))
- text('tourBack',page===0?'Skip tour':'Back')
- batch('tourNext',item.button+icon('right'))
- if(!$('welcome').open)$('welcome').showModal()
- $('welcome').scrollTop=0
- $('tourNext').focus({preventScroll:true})
-}
-$('walk').onclick=e=>{
- const button=e.target.closest('button')
- if(!button)return
- if(button.id==='tryDeposit')practiceFunded=!practiceFunded
- if(button.id==='tryAlert')practiceAlert=!practiceAlert
- if(button.dataset.split)practiceHolders=+button.dataset.split
- if(button.dataset.first)firstView=button.dataset.first
- repaintExercise()
-}
-$('tourBack').onclick=()=>step?tour(step-1):$('welcome').close()
-$('tourNext').onclick=()=>{
- if(step+1<walkthrough.length)return tour(step+1)
- $('welcome').close()
- $('sort').value='profit'
- jumpToPots(firstView)
- $('hintStart').hidden=false
-}
-$('dots').onclick=e=>{if(e.target.hasAttribute('data-walk'))tour(+e.target.dataset.walk)}
-$('welcome').onclose=()=>{try{localStorage.setItem('sr.guide.v2','seen')}catch{}}
-$('guide').onclick=()=>tour()
-$('hideHint').onclick=()=>$('hintStart').hidden=true
-try{if(!localStorage.getItem('sr.guide.v2'))tour()}catch{tour()}
+ $('openLow').onclick=()=>{dialog.close();jumpToPots('small');document.querySelector('[data-small="early"]').click()}
+ $('aboutGuide').onclick=()=>{dialog.close();$('about').showModal()}
+})()

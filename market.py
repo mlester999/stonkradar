@@ -48,6 +48,8 @@ class Scanner:
         self.book={}
         self.last={}
         self.active=''
+        self.bot_mint=''
+        self.bot_limits=None
         self.pins=[]
         self.section=[];self.newest=[]
         self.cfg=DEFAULT.copy()
@@ -106,7 +108,7 @@ class Scanner:
         self.newest=newest[:70]
         hot=[m for m in self.section if m in self.rows and valid_pot(self.rows[m],now) and self.rows[m]['pot']>=3]
         hot.sort(key=lambda m:abs(self.rows[m]['pot']-TARGET))
-        order=[self.active,*self.pins,COMPUTE,*newest[:12],*hot[:40],*self.groups.get('paid',[])[:24],*self.groups.get('curve',[])[:12],*self.groups.get('volume',[])[:15],
+        order=[self.active,getattr(self,'bot_mint',''),*self.pins,COMPUTE,*newest[:12],*hot[:40],*self.groups.get('paid',[])[:24],*self.groups.get('curve',[])[:12],*self.groups.get('volume',[])[:15],
             *newest[:42],*self.groups.get('curve',[])[:55],*self.groups.get('volume',[])[:50],*newest,*self.groups.get('curve',[]),*self.groups.get('volume',[])]
         self.section=[m for m in dict.fromkeys(order) if m in self.rows and self.rows[m]['source']=='trading-fees' and self.rows[m]['bps'] in (30,100)][:LIMIT]
         if not self.active and self.section:
@@ -323,6 +325,10 @@ class Scanner:
     def recent_paid_lookup(self):
         with self.cv:
             now=time.time()
+            if (common.valid_wallet(self.bot_mint) and self.bot_mint not in self.rows and
+                    now-self.lastLookup.get(self.bot_mint,0)>15):
+                self.priorityMints.appendleft(self.bot_mint)
+                self.lastLookup.pop(self.bot_mint,None)
             while self.priorityMints:
                 m=self.priorityMints.popleft()
                 if m not in self.rows and now-self.lastLookup.get(m,0)>120:break

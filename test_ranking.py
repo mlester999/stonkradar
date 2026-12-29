@@ -1,9 +1,9 @@
-"""Deterministic $25 ranking, quote, wallet, activity and order transport checks."""
+"""Deterministic $25 ranking, quote, wallet and activity checks."""
 import base64
 import time
 import unittest
 from unittest.mock import patch
-import common, flow, market, order_rpc, ranking
+import common, flow, market, ranking
 from test_market import row, key, NOW, COMPUTE
 from test_flow import record
 
@@ -288,28 +288,6 @@ class Ranking(unittest.TestCase):
             self.assertEqual(b.due,35)
             b.limited({'Retry-After':'invalid'})
             self.assertEqual(b.due,35)
-
-
-class Transport(unittest.TestCase):
-    def txn(self,signed):
-        blob=bytearray(220)
-        blob[0]=1;blob[1]=int(signed);blob[65]=128;blob[66]=1;blob[69]=2
-        blob[101]=12
-        return base64.b64encode(blob).decode()
-
-    def test_wires_are_bound_to_owner_and_submission_type(self):
-        good=order_rpc.arguments('sendTransaction',[self.txn(True)],key(12),fixture())
-        self.assertEqual(good[1]['maxRetries'],0)
-        self.assertFalse(good[1]['skipPreflight'])
-        for method,args in [('sendTransaction',[self.txn(False)]),('simulateTransaction',[self.txn(True),[key(2)],5]),('requestAirdrop',[])]:
-            with self.assertRaises(ValueError):order_rpc.arguments(method,args,key(12),fixture())
-        with self.assertRaises(ValueError):order_rpc.arguments('sendTransaction',[self.txn(True)],key(13),fixture())
-        self.assertEqual(order_rpc.arguments('getTokenAccountsByOwner',[],key(1),fixture())[1]['mint'],COMPUTE)
-
-    def test_blocked_unregistered_or_substituted_coin(self):
-        with patch.object(order_rpc,'get',side_effect=AssertionError('No network calls allowed')):
-            with self.assertRaises(ValueError):order_rpc.arguments('getSlot',[],key(1),fixture(unregistered=True))
-            with self.assertRaises(ValueError):order_rpc.execute(dict(method='getSlot',mint=key(4),owner=key(1),params=[]),key(1),fixture())
 
 
 if __name__=='__main__':unittest.main()

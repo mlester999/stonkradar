@@ -1,9 +1,7 @@
 // Node 22+. No wallet, RPC or network access. All balances and instructions below are synthetic fixtures.
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs'), vm=require('node:vm')
-const StonkRun=require('./order.js')
-const sdk=vm.runInThisContext(fs.readFileSync(__dirname+'/solana.js','utf8')+'\nSRExecution;')
+const sdk=require('./solana.js')
 const now=1700000000
 const user='my wallet'
 const row={mint:'coin',vault:'vault',registry:'reg',quoteMint:'reward',symbol:'DEMO',decimals:6,at:now,assetPriceSlot:99,solPriceSlot:100,fx:1,solUsd:50,funded:4,rank:{
@@ -99,115 +97,4 @@ test('a marginal buy is blocked when exit funding would erase its gain',()=>{
  assert(check(0).ok)
  assert(!check(.00203928).ok)
  assert(!check(undefined).ok)
-})
-const turn=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r))}
-function setup(mode='pair'){
- const request={...order,mode},local=structuredClone(row)
- const c={sent:[],clock:now*1000,online:true,same:true,match:true,raw:4000000n,events:new Map(),phase:[],height:1010}
- const rpc=async(method,...args)=>{
-   if(method==='getBlockHeight')return c.height
-   if(method==='getSignaturesForAddress')return []
-   if(method==='getTransaction')return c.events.get(args[0])
-   if(method==='sendTransaction'){
-     c.sent.push(args[0])
-     if(c.fail)throw Error('Connection lost after submission')
-     return args[0]
-   }
-   if(method==='getSignatureStatuses')return {value:[{err:c.txError,slot:c.sent.length===1?103:109,confirmationStatus:'confirmed'}]}
-   throw Error('unexpected method')
- }
- const fake={
-  signingRequest(){return {copies:[1,2],check(){return Object.fromEntries(['buy','sell'].map(side=>[side,{signature:side,wire:new Uint8Array(64)}]))}}},
-  async vaultRead(){return {raw:c.raw,slot:100}},async balances(){return {slot:100}},
-  matchesBalance(){return c.match},async simulate(p,side){if(c.rejectSim)throw Error('Failed simulation');return {setup:c.funding??(side==='sell'&&p.mode==='pair'?p.exitReserve:p.setup)}},
-  entryTest:sdk.entryTest,eventFor:(_,v)=>v,encoded:x=>x.signature
- }
- const env={rpc,sdk:fake,now:()=>c.clock,online:()=>c.online,same:()=>c.same,row:()=>local,error:e=>e.message,notify:o=>c.phase.push(o.phase),
-   sign:async()=>{if(c.rejectSign)throw Error('Declined');return []},listen:(_,cb)=>{c.send=cb;return {close(){}}}}
- c.run=new StonkRun(request,{},env)
- c.start=async()=>{await c.run.arm();await turn()}
- c.advance=async(ms=1000)=>{c.clock+=ms;c.run.tick();await turn()}
- c.event=async e=>{c.events.set(e.sig,e);if(e.kind==='deposit')c.raw=e.post;c.send(e.sig,e.slot);await turn()}
- return c
-}
-test('one buy, one verified credit, one full sell, no duplicate submissions',async()=>{
- const c=setup();await c.start()
- await c.event({...reward,slot:97})
- assert.equal(c.run.phase,'buy')
- await c.event(crossing)
- await c.event(crossing)
- assert.deepEqual(c.sent,['buy'])
- await c.advance()
- assert.equal(c.run.phase,'reward')
- await c.event({...reward,slot:103,sig:'old'})
- await c.event({...reward,kind:'otherPayout',sig:'other'})
- assert.deepEqual(c.sent,['buy'])
- await c.event(reward);await c.advance()
- await c.event(reward);await c.advance()
- assert.deepEqual(c.sent,['buy','sell'])
- assert.equal(c.run.signed,null)
- assert(c.run.sold)
-})
-test('buy only and sell only maintain separate authority',async()=>{
- for(const side of ['buy','sell']){
-   const c=setup(side);await c.start()
-   if(side==='buy')await c.event(crossing)
-   else await c.event({...reward,kind:'otherPayout',sig:'other'})
-   await c.advance();await c.event(reward);await c.advance()
-   assert.deepEqual(c.sent,[side])
- }
-})
-test('expiry, disconnect, denial, missing data, fresh quote failure, balance change, cancellation',async()=>{
- for(const reason of ['expired','offline','changed','rejectSign','rejectSim','balance','cancel','late','blockheight']){
-   const c=setup()
-   if(reason==='rejectSign')c.rejectSign=true
-   if(reason==='late')c.raw=5800000n
-   await c.start()
-   if(reason==='blockheight')c.height=1149
-   if(reason==='expired')await c.advance(56000)
-   if(reason==='offline')c.online=false
-   if(reason==='changed')c.same=false
-   if(reason==='rejectSim')c.rejectSim=true
-   if(reason==='balance')c.match=false
-   if(reason==='cancel')c.run.end('cancel')
-   if(c.send)await c.event(crossing)
-   assert.deepEqual(c.sent,[],reason)
-   assert.equal(c.run.signed,null,reason)
- }
-})
-test('no repeat on unknown broadcast status and no sale on a failed buy',async()=>{
- for(const fail of ['fail','txError']){
-   const c=setup();await c.start();c[fail]=true
-   await c.event(crossing);await c.advance();await c.event(crossing);await c.event(reward)
-   assert.deepEqual(c.sent,['buy']);assert(!c.run.live)
- }
-})
-test('exit stops if full approved balance changed or reward failed to arrive',async()=>{
- const c=setup();await c.start();await c.event(crossing);await c.advance()
- c.match=false;await c.event(reward);assert.deepEqual(c.sent,['buy']);assert(!c.run.live)
- const d=setup();await d.start();await d.event(crossing);await d.advance()
- await d.advance(57000);await d.event(reward);assert.deepEqual(d.sent,['buy']);assert(!d.run.live)
-})
-test('a change in account funding stops only the unsubmitted swap',async()=>{
- for(const mode of ['pair','buy','sell']){
-   const c=setup(mode);await c.start()
-   if(mode==='pair'){await c.event(crossing);await c.advance()}
-   c.funding=mode==='pair' ? .000000001 : .001000001
-   await c.event(mode==='buy'?crossing:reward)
-   assert.equal(c.run.live,false)
-   assert.match(c.run.message,/funding exceeded/)
-   assert.deepEqual(c.sent,mode==='pair'?['buy']:[])
- }
-})
-
-
-test('near block expiry disarms idle approval without waiting for a vault transaction',async()=>{
- const c=setup();await c.start()
- assert.equal(c.run.phase,'buy')
- c.height=1145
- await c.advance(4000)
- assert.equal(c.run.phase,'ended')
- assert.match(c.run.message,/block expiry/)
- assert.equal(c.run.signed,null)
- assert.deepEqual(c.sent,[])
 })

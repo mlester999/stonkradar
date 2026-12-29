@@ -1,11 +1,11 @@
-// This module creates unsigned v0 messages. The caller owns the one-shot state machine.
+// This module creates unsigned v0 messages. The separate local coordinator decides when a message may be used.
 // It has no private-key inputs, disk persistence or broadcast routine.
 import {AddressLookupTableAccount,ComputeBudgetProgram,PublicKey,SystemProgram,
         TransactionInstruction,TransactionMessage,VersionedTransaction} from '@solana/web3.js'
 import {getAssociatedTokenAddressSync,createAssociatedTokenAccountIdempotentInstruction,
         createInitializeAccount3Instruction,createCloseAccountInstruction,createSyncNativeInstruction,createTransferCheckedInstruction,
         unpackMint,unpackAccount,getTransferFeeConfig,getTransferHook,getDefaultAccountState,
-        getExtensionTypes} from '@solana/spl-token'
+        getExtensionTypes,getAccountLenForMint} from '@solana/spl-token'
 import {Buffer} from 'buffer'
 import bs58 from 'bs58'
 import {ed25519} from '@noble/curves/ed25519'
@@ -78,7 +78,7 @@ function validateRegistry(r,map){
  requireIt(map.get(r.mint).owner===TOKEN&&base.freezeAuthority===null&&getExtensionTypes(base.tlvData).every(x=>[18,19].includes(x)),
    'Auto trading supports standard Stonk coin mints without special transfer or freeze controls.')
  requireIt(quote.decimals===r.decimals&&(!Number.isInteger(r.baseDecimals)||base.decimals===r.baseDecimals))
- return {vaultOwner:key(vault,32),vaultUnits:read64(vault,64),baseDecimals:base.decimals,quoteProgram}
+ return {vaultOwner:key(vault,32),vaultUnits:read64(vault,64),baseDecimals:base.decimals,supply:base.supply,quoteProgram,issuerControl:!!quote.freezeAuthority}
 }
 async function reserves(r,ctx,acct,rpc){
  const s=ctx.pool,b=keyData(acct.map.get(s),ctx.cp?CPMM:CURVE)
@@ -144,7 +144,7 @@ function freshBuild(q){
 }
 async function pathFor(r,ctx,owner,amount,enter,jup,compact=false){
  const src=enter?SOL:r.mint,dst=enter?r.quoteMint:SOL
- const ask={inputMint:src,outputMint:dst,amount:String(amount),taker:owner,slippageBps:50,wrapAndUnwrapSol:false,transactionVersion:0}
+ const ask={excludeDexes:'BisonFi',inputMint:src,outputMint:dst,amount:String(amount),taker:owner,slippageBps:50,wrapAndUnwrapSol:false,transactionVersion:0}
  // Only the selected coin, its registered paired asset, SOL and USDC may appear on a route.
  if(compact){
    // Ask for a smaller route before approval, keeping the exact SOL cap and slippage.
@@ -277,7 +277,7 @@ async function makeMessages(r,ctx,owner,rpc,entry,sale,leg,holds){
     requireIt(raw.length<165||key(raw,32)!==owner,'The swap referenced an unrelated token account owned by this wallet.')
   }
  }
- return {buy,sell,born,lastValidBlockHeight,expires:born+55000,targets,exitReserve}
+ return {buy,sell,born,lastValidBlockHeight,targets,exitReserve}
 }
 export async function prepare(options){
  try{return await createPlan(options,false)}
@@ -286,7 +286,7 @@ export async function prepare(options){
     return createPlan(options,true)
  }
 }
-async function createPlan({r,owner,mode,rpc,jup=jupiter,route=0,extra=0},compact){
+async function createPlan({r,owner,mode,rpc,jup=jupiter,route=0,extra=0,deposit},compact){
  requireIt(['buy','pair','sell'].includes(mode)&&PublicKey.isOnCurve(bytes(owner)))
  requireIt(r.solUsd>0&&r.fx>0&&r.mint!==owner&&r.quoteMint!==owner)
  const ctx=coinStructure(r)
@@ -297,7 +297,12 @@ async function createPlan({r,owner,mode,rpc,jup=jupiter,route=0,extra=0},compact
  requireIt(funds?.owner===SYSTEM&&!funds.executable&&funds.data[0]==='','Use a funded, ordinary Solana wallet.')
  const lamports=BigInt(Math.floor(25*SOL_SCALE/r.solUsd))
  const buying=mode!=='sell'
- requireIt(!buying||Number(ctx.vaultUnits)/10**r.decimals*r.fx<5,'The vault is already at $5. Wait for a new round.')
+ if(deposit){
+   requireIt(mode==='pair'&&deposit.kind==='deposit'&&deposit.slot<=account.slot&&ctx.vaultUnits===deposit.post&&
+    Number(deposit.pre)/10**r.decimals*r.fx<5&&Number(deposit.post)/10**r.decimals*r.fx>=5,
+    'The vault no longer matches the confirmed deposit.')
+   requireIt(holds.total===0n,'The trading budget already holds this coin.')
+ }else requireIt(!buying||Number(ctx.vaultUnits)/10**r.decimals*r.fx<5,'The vault is already at $5. Wait for a new round.')
  requireIt(buying||holds.total>0n,'Your wallet has no balance of this coin to sell.')
  requireIt(BigInt(funds.lamports)>(buying?lamports:0n)+20000n,'Insufficient SOL for this order and network fees.')
  const [pool,conversion]=await Promise.all([reserves(r,ctx,account,rpc),buying&&r.quoteMint!==SOL?pathFor(r,ctx,owner,lamports,true,jup,compact):null])
@@ -367,6 +372,8 @@ export async function simulate(plan,side,rpc,minSlot){
 export function signingRequest(plan){
  const sides=plan.mode==='pair'?['buy','sell']:[plan.mode]
  // Keep the immutable expected message separate from mutable wallet adapters.
+ requireIt(sides.every(k=>plan[k].message.header.numRequiredSignatures===1&&
+    plan[k].message.staticAccountKeys[0]?.toBase58()===plan.owner),'The expected account must be the only transaction signer.')
  const expected=sides.map(k=>Buffer.from(plan[k].message.serialize()))
  const copies=sides.map(k=>VersionedTransaction.deserialize(plan[k].serialize()))
  const check=sigs=>{
@@ -428,7 +435,7 @@ export function eventFor(plan,tx,sig){
     const dest=keys.indexOf(t.destination),before=at('pre',dest),after=at('post',dest)
     if(!after||after.owner!==owner||before&&before.owner!==owner)continue
     const credit=rawAmount(after.uiTokenAmount.amount)-(before?rawAmount(before.uiTokenAmount.amount):0n)
-    if(credit>0n&&credit===rawAmount(t.tokenAmount.amount)&&credit<=pre-post)return {...res,kind:'receipt',credit}
+    if(credit>0n&&credit===rawAmount(t.tokenAmount.amount)&&credit<=pre-post)return {...res,kind:'receipt',credit,destination:t.destination}
    }
    return {...res,kind:'otherPayout'}
  }catch{return}
@@ -445,6 +452,7 @@ export function entryTest(plan,event,row,quote,limits,now=Date.now()/1000){
  if(!(quote?.quoted&&quote.confirmed&&quote.eligible&&quote.cap>0&&quote.wallets>0&&quote.gain>0&&quote.reward!==null&&
       Math.abs(now-quote.quoteAt)<=20&&Math.abs(now-quote.scanAt)<=24))return fail('No fresh two-way quote and eligible balances.')
  if((limits.cap&&quote.cap>limits.cap)||(limits.holders!=null&&quote.wallets>limits.holders))return fail('The coin exceeded your market cap or holder limit.')
+ if(plan.holds.total===0n&&!(quote.total>0))return fail('Holder balances are unavailable.')
  const nominal=Number(plan.lamports)/SOL_SCALE*row.solUsd
  if(nominal>25.00001||nominal<24.75)return fail('SOL moved outside the approved $25 budget.')
  const position=quote.price*Number(plan.amount)/10**plan.ctx.baseDecimals
@@ -499,7 +507,7 @@ async function directSOL(r,ctx,owner,rpc,lamports,holds,mode,jup){
     pub(x.address),pub(r.mint),target,payer,x.amount,ctx.baseDecimals,[],token))
  const sell=compile(owner,blockhash,[...baseBudget,setup,...t.init,...consolidate,ix,t.close],[])
  const targets=[...new Set([base,...holds.items.map(x=>x.address)])].map(address=>({address,program:TOKEN,mint:r.mint}))
- return {buy,sell,born,lastValidBlockHeight,expires:born+55000,targets,sale,entry,amount,direct:true,exitReserve:0}
+ return {buy,sell,born,lastValidBlockHeight,targets,sale,entry,amount,direct:true,exitReserve:0}
 }
 function directSale(r,ctx,owner,quote,base,units,minimum){
  const {a,z,authority,config,pool,oracle}=ctx
@@ -511,4 +519,107 @@ function directSale(r,ctx,owner,quote,base,units,minimum){
  const data=Buffer.concat([Buffer.from(ctx.cp?[143,190,90,218,196,30,51,222]:[149,39,222,155,211,124,152,26]),
    u64(units),u64(minimum),ctx.cp?Buffer.alloc(0):u64(0n)])
  return new TransactionInstruction({programId:pub(ctx.cp?CPMM:CURVE),keys,data})
+}
+
+// Fixed-purpose messages for the isolated trading account. These never accept an
+// instruction array, recipient from a quote, or transaction bytes from an RPC.
+export function address(bytes){return pub(bytes).toBase58()}
+export function checkAddress(value){
+ try{return typeof value==='string'&&address(value)===value&&PublicKey.isOnCurve(bytes(value))&&value!==SYSTEM}catch{return false}
+}
+export function tokenAddress(owner,mint,program){return ata(owner,mint,program)}
+export function transferSol(from,to,lamports,blockhash){
+ requireIt(checkAddress(from)&&checkAddress(to)&&from!==to&&Number.isSafeInteger(lamports)&&lamports>0,'Check both Solana addresses and the amount.')
+ return compile(from,blockhash,[SystemProgram.transfer({fromPubkey:pub(from),toPubkey:pub(to),lamports})],[])
+}
+export function message64(t){return base64(t.message.serialize())}
+export async function verifiedMarket(r,owner,rpc){
+ const ctx=coinStructure(r)
+ const state=await multi(rpc,[r.registry,r.vault,r.mint,r.quoteMint],r.slot)
+ Object.assign(ctx,validateRegistry(r,state.map),{slot:state.slot})
+ return {ctx,r,owner}
+}
+export async function deliveryCost(r,ctx,main,rpc,allowIssuer=false){
+ const dest=ata(main,r.quoteMint,ctx.quoteProgram)
+ const {map}=await multi(rpc,[r.quoteMint,dest])
+ const meta=mintData(r.quoteMint,map.get(r.quoteMint))
+ requireIt(allowIssuer||!meta.freezeAuthority,'This reward issuer can freeze transfers. Your limits exclude it.')
+ const target=map.get(dest)
+ if(target){
+   tokenInfo(dest,target,ctx.quoteProgram,r.quoteMint,main)
+   return 10000
+ }
+ const size=getAccountLenForMint(meta)
+ const rent=await rpc('getMinimumBalanceForRentExemption',ctx.quoteProgram===TOKEN?Math.max(170,size+4):size)
+ requireIt(Number.isSafeInteger(rent)&&rent>0&&rent<=5000000,'Could not check the cost of receiving this reward.')
+ return rent+10000
+}
+export function inventory(rows,owner){
+ const list=[]
+ for(const x of rows){
+   const program=x.account.owner
+   requireIt([SPL,TOKEN].includes(program))
+   const mint=key(keyData(x.account,program),0)
+   const a=tokenInfo(x.pubkey,x.account,program,mint,owner)
+   requireIt(!a.delegate&&!a.closeAuthority,'A trading account has an unexpected authority. Review the budget before continuing.')
+   list.push({mint,address:x.pubkey,program,amount:a.amount,rent:x.account.lamports})
+ }
+ return list
+}
+// Return existing tokens as tokens. Only this account's own source can be debited.
+// Native wrapped SOL closes to the budget during a full return, then travels as SOL.
+export async function returnToken(owner,main,source,amount,blockhash,rpc,{sweep=false,minSlot,emptyMint}={}){
+ requireIt(checkAddress(owner)&&checkAddress(main)&&owner!==main&&amount>=0n)
+ const {mint,address,program}=source
+ const dest=ata(main,mint,program)
+ const empty=emptyMint&&emptyMint!==mint?ata(owner,emptyMint,TOKEN):null
+ const {map}=await multi(rpc,[address,mint,dest,...(empty?[empty]:[])],minSlot)
+ const a=tokenInfo(address,map.get(address),program,mint,owner)
+ requireIt(!a.delegate&&!a.closeAuthority&&a.amount>=amount&&(!sweep||amount===a.amount),'The trading account balance changed. Check it again.')
+ const sender=pub(owner),ixs=[]
+ if(empty&&map.get(empty)){
+   const old=tokenInfo(empty,map.get(empty),TOKEN,emptyMint,owner)
+   if(!old.amount&&!old.delegate&&!old.closeAuthority)ixs.push(createCloseAccountInstruction(pub(empty),sender,sender,[],pub(TOKEN)))
+ }
+ if(amount>0n&&!(sweep&&mint===SOL&&a.isNative)){
+   const meta=mintData(mint,map.get(mint))
+   if(map.get(dest))tokenInfo(dest,map.get(dest),program,mint,main)
+   else ixs.push(createAssociatedTokenAccountIdempotentInstruction(sender,pub(dest),pub(main),pub(mint),pub(program)))
+   ixs.push(createTransferCheckedInstruction(pub(address),pub(mint),pub(dest),sender,amount,meta.decimals,[],pub(program)))
+ }
+ if(amount===a.amount)ixs.push(createCloseAccountInstruction(pub(address),sender,sender,[],pub(program)))
+ requireIt(ixs.length>0)
+ return compile(owner,blockhash,ixs,[])
+}
+
+
+// Recount balances at/after the actual deposit. Multiple accounts for one owner
+// count once. Never treat an empty or partial result as a one-holder jackpot.
+export async function recheckHolders(plan,rpc,slot){
+ const {r,ctx}=plan
+ const d=await rpc('getProgramAccounts',slot)
+ requireIt(d?.context?.slot>=slot&&Array.isArray(d.value)&&d.value.length>0,'Holder data has not caught up with the deposit.')
+ const exclude=new Set([pda(CURVE,'vault_auth_seed'),pda(CPMM,'vault_and_lp_mint_auth_seed')])
+ const owners=new Map(),accounts=new Set()
+ let inventory=0n,supply=0n
+ for(const x of d.value){
+   const data=keyData(x.account,TOKEN)
+   requireIt(data.length===72&&key(data,0)===r.mint&&!accounts.has(x.pubkey),'A holder account did not match this mint.')
+   accounts.add(x.pubkey)
+   const holder=key(data,32),amount=read64(data,64)
+   if(x.pubkey===ctx.a){
+     requireIt(holder===ctx.authority&&exclude.has(holder),'The market inventory could not be verified.')
+     inventory=amount
+   }
+   supply+=amount
+   if(amount&&!exclude.has(holder))owners.set(holder,(owners.get(holder)||0n)+amount)
+ }
+ requireIt(inventory>0n&&supply===ctx.supply&&!owners.get(plan.owner),'The supply or trading account balance changed.')
+ const scale=10**ctx.baseDecimals
+ const price=Number(ctx.y)/Number(ctx.x)*r.fx*10**(ctx.baseDecimals-r.decimals)
+ const cap=Number(supply)/scale*price
+ const holders=[...owners.values()].map(n=>Number(n)/scale*price).filter(n=>n>=20)
+ const total=holders.reduce((a,b)=>a+b,0)
+ requireIt(Number.isFinite(cap)&&price>0&&total>0,'Could not verify the eligible holders and market cap.')
+ return {slot:d.context.slot,cap,price,total,wallets:holders.length}
 }
