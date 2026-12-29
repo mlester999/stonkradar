@@ -170,9 +170,10 @@ function review(order){
   (hasBuy?rule('One buy · $25 at review',sol(p.lamports))+rule('Exact coin amount',qtyOf(p.amount))+
   rule('Trigger','New $5 crossing + positive net')+cap:'')+
   (hasSell?rule('Sell all after reward',qtyOf(p.sale.amount))+rule('Minimum proceeds',sol(p.sale.minimum))+rule('Kept in your wallet',r.quoteSymbol+' reward'):'')+
-  rule('Account funding in simulation',p.setup.toFixed(7)+' SOL')+
+  rule(hasBuy?'Buy account funding':'Sell account funding',p.setup.toFixed(9)+' SOL')+
+  (p.exitReserve?rule('USDC account for sale',p.exitReserve.toFixed(9)+' SOL'):'')+
   rule('Network fee allowance','0.000015 SOL per swap')+
-  `<div class="orderWarn">${hasBuy?`<b>Conservative cost estimate · ${dollars(p.cost+p.setup*r.solUsd)}</b><br>The buy uses a fixed SOL amount and leaves any unused ${esc(r.quoteSymbol)} in your wallet. The app checks for a positive funded net again at the deposit. `:''}${hasSell?'The sale includes all existing holdings. A changed balance, missing reward or expired approval prevents automatic sale. ':''}A failed trade can still cost network fees.</div>
+  `<div class="orderWarn">${hasBuy?`<b>Conservative cost estimate · ${dollars(p.cost+(p.setup+p.exitReserve)*r.solUsd)}</b><br>${p.exitReserve?'This estimate includes SOL needed to open a USDC account on the sell route. ':''}The buy uses a fixed SOL amount and leaves any unused ${esc(r.quoteSymbol)} in your wallet. The app checks for a positive funded net again at the deposit. `:''}${hasSell?'The sale includes all existing holdings. A changed balance, missing reward or expired approval prevents automatic sale. ':''}A failed trade can still cost network fees.</div>
   ${p.mode==='pair'?'<p class="fine">If your wallet cannot simulate the future sale, decline the request. You can review Buy only and then Sell holdings after the buy confirms.</p>':''}
   <p class="fine">${esc([...new Set(route)].join(' · '))}. Each swap has a minimum output. Solana may expire it before the timer ends. The SOL price can change. The browser enforces timing locally. A signed transaction could execute until its blockhash expires. Refreshing discards unsent approvals.</p>
   <label class="check"><input type="checkbox" id="ackOrder">I understand that ${hasSell?'my whole approved '+esc(r.symbol)+' balance can be sold':'a $25 SOL buy can execute'} automatically and I can lose money.</label>`

@@ -144,12 +144,13 @@ function freshBuild(q){
 }
 async function pathFor(r,ctx,owner,amount,enter,jup,compact=false){
  const src=enter?SOL:r.mint,dst=enter?r.quoteMint:SOL
- const ask={inputMint:src,outputMint:dst,amount:String(amount),taker:owner,slippageBps:50,wrapAndUnwrapSol:false}
+ const ask={inputMint:src,outputMint:dst,amount:String(amount),taker:owner,slippageBps:50,wrapAndUnwrapSol:false,transactionVersion:0}
  // Only the selected coin, its registered paired asset, SOL and USDC may appear on a route.
  if(compact){
    // Ask for a smaller route before approval, keeping the exact SOL cap and slippage.
-   if(enter&&r.quoteMint==='58QyXQ1UDgHh64EiTsCeevVM9cLPqBDNf3qZE6EdfUhZ')ask.dexes='Whirlpool'
-   else ask.maxAccounts=enter?22:46
+   // The entry also needs a full Raydium leg. The exit only needs setup and consolidation.
+   ask.maxBytes=enter?720:1020
+   ask.mode='fast'
  }
  const q=await jup('build?'+new URLSearchParams(ask))
  requireIt(q.inputMint===src&&q.outputMint===dst&&q.swapMode==='ExactIn'&&q.slippageBps===50&&
@@ -222,6 +223,17 @@ function compile(owner,hash,ixs,tables){
  try{requireIt(t.serialize().length<=1232)}catch{throw Error('The swap is too large for one Solana transaction. Try a simpler route.')}
  return t
 }
+// An entry simulation cannot show an account created only by the future sale.
+// Of the supported routes only USDC can be an additional intermediate mint.
+export async function exitFunding(entry,sale,use,accounts,rpc){
+ if(!entry||!sale.mints.includes(USDC)||entry.mints.includes(USDC))return 0
+ const usdc=use.find(t=>t.mint===USDC)
+ requireIt(usdc?.program===SPL&&accounts.has(usdc.address),'Could not verify the USDC account needed for the exit.')
+ if(accounts.get(usdc.address))return 0
+ const rent=await rpc('getMinimumBalanceForRentExemption',165)
+ requireIt(Number.isSafeInteger(rent)&&rent>0&&rent<5000000,'Could not verify USDC account funding for the exit.')
+ return rent/SOL_SCALE
+}
 async function makeMessages(r,ctx,owner,rpc,entry,sale,leg,holds){
  const use=atas(r,ctx,owner,[...(entry?.mints||[]),...sale.mints,r.mint])
  const tables=[...new Set([...(entry?.tables||[]),...sale.tables])]
@@ -238,7 +250,7 @@ async function makeMessages(r,ctx,owner,rpc,entry,sale,leg,holds){
    requireIt(!walletAcct.delegate&&!walletAcct.closeAuthority,'One of the swap accounts has delegated authority.')
    if(u.mint===SOL)requireIt(walletAcct.amount===0n,'An existing wrapped SOL balance would be affected. Use manual trading.')
  }
- const info=await rpc('getLatestBlockhash')
+ const [info,exitReserve]=await Promise.all([rpc('getLatestBlockhash'),exitFunding(entry,sale,use,map,rpc)])
  const {blockhash,lastValidBlockHeight}=info.value
  requireIt([sale,entry].filter(Boolean).every(v=>freshBuild({blockhashWithMetadata:v.metadata})&&Math.abs(v.metadata.lastValidBlockHeight-lastValidBlockHeight)<75),'Quotes expired while preparing the order.')
  const born=Date.now()
@@ -265,7 +277,7 @@ async function makeMessages(r,ctx,owner,rpc,entry,sale,leg,holds){
     requireIt(raw.length<165||key(raw,32)!==owner,'The swap referenced an unrelated token account owned by this wallet.')
   }
  }
- return {buy,sell,born,lastValidBlockHeight,expires:born+55000,targets}
+ return {buy,sell,born,lastValidBlockHeight,expires:born+55000,targets,exitReserve}
 }
 export async function prepare(options){
  try{return await createPlan(options,false)}
@@ -444,7 +456,7 @@ export function entryTest(plan,event,row,quote,limits,now=Date.now()/1000){
  const gain=Math.min(quote.gain,.975*(after/(quote.total-prior+after)-prior/quote.total))
  const minReturn=Number(plan.sale.minimum)/SOL_SCALE*row.solUsd
  const gross=nominal+(plan.mode==='pair'?old:0)
- const costs=Math.max(plan.cost,quote.costs,gross-minReturn+.00003*row.solUsd+plan.extra+(nominal+gross)*plan.route/100)+plan.setup*row.solUsd
+ const costs=Math.max(plan.cost,quote.costs,gross-minReturn+.00003*row.solUsd+plan.extra+(nominal+gross)*plan.route/100)+(plan.setup+plan.exitReserve)*row.solUsd
  const net=gain*pot-costs
  if(!(gain>0&&net>0&&Number.isFinite(net)))return fail('Costs exceeded the funded reward after the final check.')
  return {ok:true,net,pot,costs,gain}
@@ -475,7 +487,7 @@ async function directSOL(r,ctx,owner,rpc,lamports,holds,mode,jup){
    entry={routes:[],amount:lamports,minimum:lamports}
  }
  const sold=amount+(mode==='buy'?0n:holds.total)
- const q=await jup('build?'+new URLSearchParams({inputMint:r.mint,outputMint:SOL,amount:String(sold),taker:owner,slippageBps:50,wrapAndUnwrapSol:false,onlyDirectRoutes:true}))
+ const q=await jup('build?'+new URLSearchParams({inputMint:r.mint,outputMint:SOL,amount:String(sold),taker:owner,slippageBps:50,wrapAndUnwrapSol:false,onlyDirectRoutes:true,transactionVersion:0}))
  requireIt(q.inputMint===r.mint&&q.outputMint===SOL&&q.swapMode==='ExactIn'&&rawAmount(q.inAmount)===sold&&
   q.routePlan?.length===1&&q.routePlan[0].swapInfo.ammKey===ctx.pool&&q.slippageBps===50&&!q.platformFee&&
   freshBuild(q)&&Math.abs(q.blockhashWithMetadata.lastValidBlockHeight-lastValidBlockHeight)<75,'The direct SOL exit could not be verified.')
@@ -487,7 +499,7 @@ async function directSOL(r,ctx,owner,rpc,lamports,holds,mode,jup){
     pub(x.address),pub(r.mint),target,payer,x.amount,ctx.baseDecimals,[],token))
  const sell=compile(owner,blockhash,[...baseBudget,setup,...t.init,...consolidate,ix,t.close],[])
  const targets=[...new Set([base,...holds.items.map(x=>x.address)])].map(address=>({address,program:TOKEN,mint:r.mint}))
- return {buy,sell,born,lastValidBlockHeight,expires:born+55000,targets,sale,entry,amount,direct:true}
+ return {buy,sell,born,lastValidBlockHeight,expires:born+55000,targets,sale,entry,amount,direct:true,exitReserve:0}
 }
 function directSale(r,ctx,owner,quote,base,units,minimum){
  const {a,z,authority,config,pool,oracle}=ctx

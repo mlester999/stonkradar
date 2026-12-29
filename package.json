@@ -10,7 +10,7 @@
     "build": "npm run build:wallet && npm run build:addresses && npm run build:registry",
     "build:wallet": "esbuild client/engine.js --bundle --minify --legal-comments=eof --platform=browser --target=es2022 --inject:client/globals.js --global-name=SRExecution --outfile=solana.js",
     "build:addresses": "esbuild fee-source.mjs --bundle --minify --legal-comments=eof --platform=node --target=node22 --outfile=fees.cjs",
-    "test": "node --test test_order.cjs && python3 -B -m unittest discover",
+    "test": "node --test test_order.cjs test_wallet.cjs && python3 -B -m unittest discover",
     "start": "python3 -B serve.py --open",
     "build:registry": "esbuild client/registry.js --bundle --legal-comments=eof --platform=browser --target=es2020 --outfile=registry.js"
   },

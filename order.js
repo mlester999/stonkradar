@@ -170,8 +170,10 @@ class StonkRun {
    this.check()
    this.verifyHeight(h)
    if(!sdk.matchesBalance(p,b,side))throw Error('The coin balance changed. A full sale requires a new approval.')
+   const allowance=side==='sell'&&p.mode==='pair'?p.exitReserve:p.setup
+   if(!(Number.isFinite(allowance)&&sim.setup>=0&&sim.setup<=allowance))throw Error('Account funding exceeded the amount in your review. No new swap was sent.')
    if(side==='buy'){
-     if(v.raw!==event.post||sim.setup>p.setup+.000001)throw Error('The vault balance or account costs changed before entry.')
+     if(v.raw!==event.post)throw Error('The vault balance changed before entry.')
      this.verdict(event)
    }
    const auth=this.signed?.[side]

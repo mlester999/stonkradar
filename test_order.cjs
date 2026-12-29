@@ -10,7 +10,7 @@ const row={mint:'coin',vault:'vault',registry:'reg',quoteMint:'reward',symbol:'D
  confirmed:true,quoted:true,eligible:true,quoteAt:now,scanAt:now,price:1,total:48,gain:.325,costs:.80,wallets:2,cap:2300,reward:1.625}}
 const ctx={baseDecimals:6,vaultOwner:'vault-owner',quoteProgram:'spl',pool:'pair',coin:'authority',cp:false}
 const order={mode:'pair',r:row,ctx,owner:user,amount:24000000n,lamports:500000000n,holds:{items:[],total:0n},
- cost:1,setup:.001,extra:0,route:0,sale:{minimum:480000000n},born:now*1000,expires:now*1000+55000,lastValidBlockHeight:1150}
+ cost:1,setup:.001,exitReserve:0,extra:0,route:0,sale:{minimum:480000000n},born:now*1000,expires:now*1000+55000,lastValidBlockHeight:1150}
 const crossing={kind:'deposit',pre:4000000n,post:5500000n,sig:'deposit1',slot:102,at:now+1}
 const reward={kind:'receipt',credit:1000n,sig:'paid1',slot:106,at:now+4}
 function sample(paid=false,cp=false){
@@ -77,6 +77,29 @@ test('entry requires a fresh crossing and positive net after costs and additiona
  assert(!check({amount:19000000n}))
  assert(!check({sale:{minimum:10000n}}))
 })
+test('reserve USDC account funding only when the sale creates it',async()=>{
+ const mint='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+ const use=[{address:'dest',program:'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',mint}]
+ const via={mints:['reward',mint,'sol']},direct={mints:['sol','reward']}
+ const accounts=new Map([['dest',null]])
+ const calls=[]
+ const rpc=async(...args)=>{calls.push(args);return 2039280}
+ assert.equal(await sdk.exitFunding(direct,via,use,accounts,rpc),.00203928)
+ assert.equal(await sdk.exitFunding(via,via,use,accounts,rpc),0)
+ assert.equal(await sdk.exitFunding(direct,direct,use,accounts,rpc),0)
+ assert.equal(await sdk.exitFunding(null,via,use,accounts,rpc),0)
+ await assert.rejects(sdk.exitFunding(direct,via,use,new Map(),rpc))
+ for(const amount of [undefined,0,-1,.5,Infinity,5e6])await assert.rejects(sdk.exitFunding(direct,via,use,accounts,async()=>amount))
+ accounts.set('dest',{lamports:2039280})
+ assert.equal(await sdk.exitFunding(direct,via,use,accounts,rpc),0)
+ assert.deepEqual(calls,[['getMinimumBalanceForRentExemption',165]])
+})
+test('a marginal buy is blocked when exit funding would erase its gain',()=>{
+ const check=extra=>sdk.entryTest({...order,cost:1.7,exitReserve:extra},crossing,row,row.rank,{},now+2)
+ assert(check(0).ok)
+ assert(!check(.00203928).ok)
+ assert(!check(undefined).ok)
+})
 const turn=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r))}
 function setup(mode='pair'){
  const request={...order,mode},local=structuredClone(row)
@@ -96,7 +119,7 @@ function setup(mode='pair'){
  const fake={
   signingRequest(){return {copies:[1,2],check(){return Object.fromEntries(['buy','sell'].map(side=>[side,{signature:side,wire:new Uint8Array(64)}]))}}},
   async vaultRead(){return {raw:c.raw,slot:100}},async balances(){return {slot:100}},
-  matchesBalance(){return c.match},async simulate(){if(c.rejectSim)throw Error('Failed simulation');return {setup:.001}},
+  matchesBalance(){return c.match},async simulate(p,side){if(c.rejectSim)throw Error('Failed simulation');return {setup:c.funding??(side==='sell'&&p.mode==='pair'?p.exitReserve:p.setup)}},
   entryTest:sdk.entryTest,eventFor:(_,v)=>v,encoded:x=>x.signature
  }
  const env={rpc,sdk:fake,now:()=>c.clock,online:()=>c.online,same:()=>c.same,row:()=>local,error:e=>e.message,notify:o=>c.phase.push(o.phase),
@@ -164,6 +187,17 @@ test('exit stops if full approved balance changed or reward failed to arrive',as
  c.match=false;await c.event(reward);assert.deepEqual(c.sent,['buy']);assert(!c.run.live)
  const d=setup();await d.start();await d.event(crossing);await d.advance()
  await d.advance(57000);await d.event(reward);assert.deepEqual(d.sent,['buy']);assert(!d.run.live)
+})
+test('a change in account funding stops only the unsubmitted swap',async()=>{
+ for(const mode of ['pair','buy','sell']){
+   const c=setup(mode);await c.start()
+   if(mode==='pair'){await c.event(crossing);await c.advance()}
+   c.funding=mode==='pair' ? .000000001 : .001000001
+   await c.event(mode==='buy'?crossing:reward)
+   assert.equal(c.run.live,false)
+   assert.match(c.run.message,/funding exceeded/)
+   assert.deepEqual(c.sent,mode==='pair'?['buy']:[])
+ }
 })
 
 

@@ -35,7 +35,7 @@ The board keeps its $25 comparison even if you edit the detail simulator. For ea
 - Extra reward is the estimated increase in your eligible share times 97.5% of the pot. The remaining 2.5% models operating costs.
 - Net is extra reward minus the higher of the pool fee floor and the estimated round-trip loss from two Jupiter quotes, less 0.00003 SOL in network costs and your selected extras.
 - The displayed pot can include pending fees. Positive alerts and automatic entry require the funded portion alone to cover costs. **Pool est.** uses current pool reserves and fees while quotes rotate. It excludes the cost of converting SOL to the paired asset and cannot verify an exit. An estimate marked **≤** is a fee-only ceiling without a verified exit. Quoting, holder scans and asset prices can be delayed.
-- Quotes model current liquidity. They cannot predict price moves, fees on failed transactions, new holders, swap results, reward conversion costs or the actual allocation. Add extra costs under **Edit costs**. A one-time order also checks account funding in simulation.
+- Quotes model current liquidity. They cannot predict price moves, fees on failed transactions, new holders, swap results, reward conversion costs or the actual allocation. Add extra costs under **Edit costs**. Order review includes wallet-specific account funding. If the sale alone needs a new USDC account, the profit check also deducts the SOL needed to open it. The app stops if the simulated funding exceeds the amount reviewed for either swap.
 
 ## Wallets and optional trades
 
