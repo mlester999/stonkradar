@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0f12">
+<meta name="description" content="StonkRadar tracks new Stonk.fun coins and reward pots. See what a $25 trade might earn after costs, set alerts and check holder payouts."><title>StonkRadar · Reward scanner</title>
+<link rel="icon" type="image/png" href="/stonkradar.png"><link rel="preload" as="font" type="font/woff2" crossorigin href="/geist.woff2">
+<link rel="stylesheet" href="/style.css"><script src="/registry.js"></script><link rel="stylesheet" href="/radar.css"><script src="/decisions.js" defer></script><script src="/ui.js" defer></script><script src="/wallet.js" defer></script><script src="/experience.js" defer></script><script src="/order.js" defer></script><script src="/trade.js" defer></script></head>
+<body>
+<header><a class="logo" href="#radar"><img src="/stonkradar.png" width="37" height="37" alt="">Stonk<span>Radar</span></a>
+<nav><a data-tab="radar" href="#radar"><i data-i="radar"></i>Scanner</a><a data-tab="stars" href="#stars"><i data-i="star"></i>Watchlist<small id="pinNum" hidden></small></a><a data-tab="activity" href="#activity"><i data-i="pulse"></i>Activity</a></nav>
+<button class="search" id="search"><i data-i="search"></i><span>Token or mint address</span><kbd>/</kbd></button>
+<div class="tools"><button class="icon" id="theme" aria-label="Switch theme" title="Switch theme"><i data-i="sun"></i></button><button class="icon" id="alerts" aria-label="Alert history" title="Alert history"><i data-i="bell"></i><em id="alertDot" hidden></em></button><button class="primary" id="connect"><i data-i="wallet"></i><span id="connectText">Connect wallet</span></button></div></header>
+<div class="strip"><button class="row" id="status"><i class="dot"></i><b id="connection">Connecting</b><i data-i="chev"></i></button><span id="scope">Reading Solana</span><span class="div"></span><button id="nearNum"></button><span class="div"></span><button id="hitNum"></button><button id="edgeNum" title="Show only fully funded pots with a positive $25 estimate"></button><span class="grow"></span><button class="row" id="guide"><i data-i="help"></i><span>How to use</span></button><button class="rule" id="settings"><i data-i="sliders"></i><span id="trigger">Alert at $4</span></button></div>
+<div id="warning" role="status" hidden></div>
+<main id="board" data-view="radar" data-mobile="pots">
+<div class="mobile"><button data-column="new">Launches</button><button id="potLabel" data-column="pots" class="on">Reward pots</button><button data-column="focus">Details</button></div>
+<section class="pane launches">
+<div class="heading"><h2><i data-i="rocket"></i>New launches</h2><button id="backTop" class="link" hidden></button><button class="icon" id="pause" aria-label="Pause launch list" title="Pause launch list"><i data-i="pause"></i></button></div>
+<div class="filterbar" id="modes"><button class="on" data-mode="all">All</button><button data-mode="rewards">Rewards</button><button data-mode="standard">Standard</button><button data-mode="close" title="Recent launches with $4 to under $5 in rewards">Near $5</button></div>
+<div class="list" id="launches" aria-label="Newest Stonk.fun launches"></div>
+</section>
+<section class="pane pots">
+<div class="heading"><h2><i data-i="target"></i>Reward radar</h2><div class="row"><button class="icon" id="aboutButton" data-about aria-label="How rankings work"><i data-i="info"></i></button><button class="icon" id="filter" aria-label="Filter reward pots" title="Cap, holders, reward rate & more"><i data-i="sliders"></i></button></div></div>
+<div class="filterbar" id="segments"><button data-seg="profit" class="on" title="Pots at $4 or more, including verified uncollected fees">$4+ <small id="qtyProfit"></small></button><button data-seg="hit" title="At least $5 deposited in the reward vault">$5 funded <small id="qtyHit"></small></button><button data-seg="small" id="lowCap" title="$5 or more funded and market cap up to $5,000">Low cap <small id="qtySmall"></small></button><button data-seg="all">All <small id="qtyAll"></small></button></div>
+<div id="smallMode" hidden><button class="on" data-small="hit">Funded now</button><button data-small="early">Awaiting deposit <span id="qtyEarly"></span></button></div>
+<div id="hintStart" hidden><span><b>Open any coin to see the math.</b> “MC” means market cap. The people icon counts holders who meet the $20 minimum.</span><button class="icon" id="hideHint" aria-label="Hide tip"><i data-i="x"></i></button></div>
+<div class="sortbar"><button id="filterInfo" title="Adjust filters"></button><select aria-label="Sort reward pots" id="sort"><option value="profit">$25 net ↓</option><option value="pot">Pot ↓</option><option value="cap">Cap ↑</option><option value="holders">Eligible ↑</option></select></div>
+<div id="pots" class="list" aria-label="Reward pots ranked by estimated net on $25 in SOL"></div>
+</section>
+<section class="pane wide" id="wide">
+<div class="heading"><h2 id="wideTitle">Activity</h2><button id="wideAction" class="plain">Find token</button></div>
+<div class="filterbar" id="activityFilter"><button class="on" data-act="flow">Vault changes</button><button data-act="paid">Payouts</button><button data-act="launch">Launches</button></div>
+<div id="wideRows" class="list"></div>
+</section>
+<section class="pane focus" id="focus">
+<div class="scrollbox">
+<div class="blank" id="noFocus">Select a token to inspect its rewards.</div>
+<div id="detail" hidden>
+<div id="tokenBar" class="between"></div>
+<div class="focusTabs"><button class="on" data-detail="calc">Reward estimate</button><button data-detail="flow">Vault history</button></div>
+<div id="reward">
+<div id="verdict"></div>
+<div id="orderActions" class="orderActions"><a id="manual" class="plain" rel="noreferrer" target="_blank">Manual trade <i data-i="out"></i></a><button id="trade" class="plain"><i data-i="bolt"></i>Auto trade <span id="orderBadge">Off</span></button></div>
+<div class="potVis" id="potVis"></div>
+<div id="calculator">
+<div class="between"><h3>Trade simulator</h3><button class="link" id="editCosts">Edit costs <i data-i="edit"></i></button></div>
+<form id="amountForm" autocomplete="off"><div class="inputs"><label>Buy in SOL · USD value<div class="input"><span>$</span><input id="buy" aria-label="Buy amount in dollars" type="number" inputmode="decimal" min=".01" max="1000000" step=".01" required value="25"></div></label><label><span id="heldLabel">Already held</span><div class="input"><span>$</span><input id="held" aria-label="Already held in dollars" type="number" inputmode="decimal" min="0" max="100000000" step=".01" value="0" required></div></label></div>
+<div class="sizes"><button type="button" data-buy="10">$10</button><button type="button" data-buy="25" class="on">$25</button><button type="button" data-buy="50">$50</button><button type="button" data-buy="100">$100</button><button type="button" data-buy="250">$250</button></div><button hidden type="submit">Apply</button></form>
+<div id="result"></div>
+</div>
+<div class="detailsFoot"><button class="link" data-about>How it works <i data-i="info"></i></button><a id="stonk" target="_blank" rel="noreferrer">Stonk.fun <i data-i="out"></i></a></div>
+</div>
+<div id="history" hidden><div id="graph"></div><div id="trail"></div></div>
+</div></div>
+</section>
+</main>
+<footer><button class="row" id="tradeStatus" title="Open order details"><i data-i="lock"></i><span id="tradeFoot">Auto trading off</span></button><span class="div"></span><button id="wire">Launch feed</button><span class="grow"></span><span id="freshness"></span><span class="div"></span><a href="https://stonkfun.xyz" target="_blank" rel="noreferrer">Stonk.fun <i data-i="out"></i></a></footer>
+<dialog id="finder"><div class="between"><h2>Find a token</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div>
+<form id="searchForm"><div class="input big"><i data-i="search"></i><input id="query" placeholder="Name, symbol or full mint" autocomplete="off" spellcheck="false" aria-label="Search by name, symbol or mint"></div></form><div id="matches"></div><p class="fine">Names can repeat. Check the mint before relying on a token’s details.</p></dialog>
+<dialog id="filters"><div class="between"><h2>Filter reward pots</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div>
+<form id="filterForm"><div class="inputs"><label>Max market cap ($)<input id="maxCap" type="number" min="1" step="1" max="100000000000" placeholder="Any"></label><label>Max eligible holders<input id="maxHolders" type="number" min="0" step="1" max="9999999" placeholder="Any"></label></div>
+<p class="fine">Low cap starts at $5,000 or less. Choose Funded now or Awaiting deposit in that view. Set a cap here to change the limit. Fewer holders can mean a larger share, but thin markets can cost more to exit.</p>
+<label>Show estimates<select id="quality"><option value="">All results</option><option value="quoted">Two-way SOL quotes only</option><option value="positive">Positive after costs · $5 funded</option><option value="near">Near $5 · $4 to under $5</option></select></label><label>Reward rate<select id="bps"><option value="">Both tiers</option><option value="30">0.3% of trades</option><option value="100">1% of trades</option></select></label>
+<label>Pool stage<select id="stage"><option value="">All stages</option><option value="new">On the curve</option><option value="graduated">Graduated</option></select></label>
+<label>Launched within<select id="age"><option value="">Any time</option><option value="900">15 minutes</option><option value="3600">1 hour</option><option value="21600">6 hours</option><option value="86400">24 hours</option></select></label>
+<div class="actions"><button type="button" class="plain" id="resetFilters">Reset</button><button class="primary">Apply filters</button></div></form></dialog>
+<dialog id="prefs"><div class="between"><h2>Alerts & trading costs</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div><form id="rules" autocomplete="off">
+<label>Pot alerts<select id="mode"><option value="all">All monitored trading-fee pools</option><option value="positive">All pools · positive $25 net with $5 funded</option><option value="off">All alerts off</option></select></label>
+<div class="inputs"><label>Watch from ($)<input id="threshold" type="number" min=".01" max="5" step=".01" required></label><label>Min. since payout (s)<input id="arm" type="number" min="0" max="3600" step="1" required></label></div>
+<p class="fine">Zero includes first rounds. A time filter requires a known previous payout. Alerts open the exact coin. A funded pot can still miss the cutoff.</p>
+<label class="check"><input type="checkbox" id="second">Alert at $5 funded and on watched payouts</label><p class="fine">Payout alerts are for the selected coin and your watchlist in all-pools mode. A holder payment can go to someone else.</p><label class="check"><input type="checkbox" id="launch">Notify me about new launches</label><label class="check"><input id="sound" type="checkbox">Play a sound</label>
+<div class="between options"><button type="button" class="link" id="desktop">Enable browser notifications</button><button type="button" class="link" id="test">Test alert <i data-i="bell"></i></button></div><p class="fine" id="permission"></p>
+<h3>Additional costs</h3><p class="fine">The scanner already includes the quoted SOL round trip or pool fee floor, whichever is higher, and a 0.00003 SOL network allowance. Add other costs here.</p><div class="inputs"><label>Routing per side (%)<input id="route" type="number" min="0" step=".001" max="25" required></label><label>Fixed round trip ($)<input id="extra" type="number" min="0" max="10000" step=".001" required></label></div>
+<div class="actions"><button class="plain" type="button" id="defaults">Restore defaults</button><button class="primary">Save changes</button></div></form></dialog>
+<dialog id="log"><div class="between"><h2>Alert history</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div><div id="alertRows"></div><div class="actions"><button class="plain" id="alertTest">Test alert</button><button class="primary" id="adjust">Alert settings</button></div></dialog>
+<dialog id="about"><div class="between"><h2>How StonkRadar works</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div>
+<h3>What the scanner sees</h3><p id="feeds"></p><p>New launches appear on confirmed Solana events or when Stonk.fun lists them. An “Indexing” label means the platform may still be processing the launch. Stars move tokens into the priority queue.</p>
+<h3>What counts toward $5</h3><p>The pot combines the funded vault and verified uncollected fees when available. An early reading can show just the verified fees while the reward vault is still unconfirmed. Graduated pools show funded balances only. “Near $5” shows pots from $4 to just under $5. The $5 line is a watch target for trading-fee rewards. A crossing never confirms a snapshot or payment. Delayed readings leave the ranking and silence alerts.</p>
+<h3>Read the $25 ranking</h3>
+<p>“$4+” includes the funded vault and any verified uncollected fees. “$5 funded” requires a real vault balance. “Low cap” applies a $5,000 cap unless you set another limit. Pick Awaiting deposit for pots with $4 or more in total and under $5 funded. The list ranks $25 in SOL by estimated extra reward from the full pot minus round-trip costs. Missing or stale quotes go below priced results. The simulator changes only the selected amount. Your connected balance, or a manual holding for this coin, affects your incremental share.</p>
+<p>“Pool est.” uses current reserves and fees while the scanner checks both SOL routes. The estimate leaves out the cost of converting SOL to the paired token. A ≤ amount shows an upper bound based on minimum fees. Neither can trigger an automatic buy.</p>
+<h3>What drives your share</h3>
+<p>StonkRadar totals the balances of owners valued at $20 or more and excludes known pool inventory. It estimates how much a buy would increase your share after an assumed 2.5% operating cost. A few large holders can outweigh many small ones. Small caps can have costly exits. The platform may exclude more wallets or use a different snapshot price.</p>
+<h3>What counts as profit</h3>
+<p>Costs include the higher of the pool fee floor or the loss implied by two independent SOL quotes, 0.00003 SOL for network fees, plus your extras. Quotes reflect fees and estimated price impact. The return assumes a payout at current prices. Slippage, rent for new token accounts, price changes and converting your reward are extra. No payout means you keep the trading costs and market risk.</p>
+<p>Only a funded balance of at least $5 that covers costs on a fresh two-way quote appears in green. A positive estimate never guarantees a profit. The scanner can’t tell when balances are snapshotted.</p>
+<p class="fine">Keep the tab and local server open. Sources include Solana, Stonk.fun and Jupiter. Jupiter sees the hypothetical quote size. This independent tool has no affiliation with Stonk.fun.</p>
+<div class="between"><a target="_blank" rel="noreferrer" href="https://stonkfun.xyz/developers#fee-rewards">Fee rules <i data-i="out"></i></a><a target="_blank" rel="noreferrer" href="https://stonkfun.xyz/rewards-disclaimer">Reward conditions <i data-i="out"></i></a></div></dialog>
+<dialog id="walletModal" aria-labelledby="walletTitle"><div class="between"><h2 id="walletTitle">Connect wallet</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div>
+<div class="privacy"><i data-i="shield"></i><div><strong>Read-only connection</strong><p>Connecting shares your public Solana address so we can include your token balances in estimates. StonkRadar keeps your address and balances in memory. This tab remembers only your wallet provider and last activity time to reconnect after a refresh. You sign out after 24 hours of inactivity.</p><p><b>Connecting cannot move funds.</b> Optional orders require separate transaction signatures. We never ask for a seed phrase or private key.</p></div></div>
+<div id="walletStatus" role="status" hidden></div><div id="choice"><div class="between walletIntro"><h3>Choose a Solana wallet</h3><button class="link" id="refreshWallet">Refresh <i data-i="refresh"></i></button></div><div id="providers"></div></div>
+<div id="connectedPanel" hidden><div class="row walletIntro"><img id="linkedIcon" width="33" height="33" alt=""><strong id="linkedName"></strong></div>
+<button class="link copy" id="publicKey"></button>
+<div class="line"><span id="myLabel">Token balance</span><strong id="myTokens">—</strong></div><div class="line">Estimated value<strong id="myUsd">—</strong></div>
+<p id="idleInfo" class="fine"></p><div class="actions between"><button id="disconnect">Disconnect</button><button class="primary" id="switch">Switch wallet</button></div></div>
+<p class="fine" id="walletNote">Your extension controls reconnection. If it asks again, approve only a connection you requested. Refreshing cancels unsent orders.</p>
+</dialog>
+<dialog id="welcome" aria-labelledby="guideTitle">
+<div class="between"><span class="guideBrand"><img src="/stonkradar.png" height="28" width="28" alt=""> StonkRadar <small id="chapter"></small></span><button type="button" class="icon close" aria-label="Skip introduction"><i data-i="x"></i></button></div>
+<div id="walk"></div>
+<div class="actions"><button id="tourBack">Skip tour</button><div id="dots"></div><button class="primary" id="tourNext">Next <i data-i="right"></i></button></div>
+</dialog>
+<dialog id="orderDialog" aria-labelledby="orderTitle">
+<div class="between"><h2 id="orderTitle">One-time auto trade</h2><button class="icon close" aria-label="Close order panel"><i data-i="x"></i></button></div>
+<div id="orderBody"></div><div id="orderMessage" role="status"></div><div id="orderControls" class="actions"></div>
+</dialog>
+<div id="flashStack" aria-live="polite"></div>
+<div id="toast" role="status" aria-live="polite" hidden><i data-i="bell"></i><div><strong id="toastTitle"></strong><div id="toastDetail"></div></div><button class="icon" id="dismiss" aria-label="Dismiss"><i data-i="x"></i></button></div>
+</body></html>

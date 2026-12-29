@@ -1,0 +1,28 @@
+Wallet icons • official source files, downloaded 28 December 2026
+
+phantom.svg — Phantom app icon, December 2026 brand kit
+https://phantom.com/
+https://sanity-proxy-v2.phantom.app/files/3nm6d03a/production/3552fb1a97621018b6917d05216beffb53022140.zip
+Archive member “Dec 2026/Phantom App Icon/phantom-app-icon-drkprpl.svg”
+
+okx.png — OKX Wallet, official 200 × 200 app icon
+https://web3.okx.com/
+https://web3.okx.com/cdn/assets/imgs/254/43DEFFE88CCA0D7C.png
+
+backpack.svg — Backpack Wallet, full-color symbol from the Backpack brand kit
+https://backpack.exchange/brand
+https://backpack.exchange/marketing/brand/assets/symbol/backpack-symbol-color.svg
+
+solflare.svg — Solflare, official app icon
+https://www.solflare.com/
+https://www.solflare.com/wp-content/themes/solflare-web-2024/static/images/logo/app-icon.svg
+
+trust.svg — Trust Wallet, official website icon
+https://trustwallet.com/press
+https://trustwallet.com/icon.svg?e58660d0db5475b4
+
+coinbase.png — Coinbase Wallet, formerly Base App, official wallet site icon
+https://wallet.coinbase.com/
+https://wallet.coinbase.com/static-open-graph/v1/favicon.png
+
+The marks belong to their respective owners. Use identifies supported wallets and does not imply endorsement.

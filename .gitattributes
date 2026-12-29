@@ -1,0 +1,9 @@
+# Keep shipped bundles byte-for-byte reproducible, including whitespace in string literals.
+solana.js -text -whitespace linguist-generated=true
+fees.cjs -text -whitespace linguist-generated=true
+registry.js -text linguist-generated=true
+LICENSE-* -whitespace
+*.png binary
+*.icns binary
+*.woff2 binary
+StonkRadar.app/Contents/MacOS/StonkRadar binary
