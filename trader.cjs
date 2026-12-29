@@ -9,31 +9,8 @@ const initial=(usd)=>Math.floor(25*SCALE/usd)+RESERVE
 const limitText='Keep at least $25 in SOL plus 0.02 SOL for fees and account deposits.'
 const same=(a,b)=>['mint','quoteMint','vault','registry','bps','decimals'].every(k=>a?.[k]===b?.[k])
 const publicError=e=>String(e?.message||'Could not complete a verified read.').slice(0,230)
-function eligible(row,policy,now){
- const q=row?.rank
- return !!(row&&row.source==='trading-fees'&&!row.unregistered&&row.vault&&row.registry&&
-   row.fx>0&&row.solUsd>0&&row.funded>=5&&Math.abs(now-row.at)<=6&&
-   q?.confirmed&&q.quoted&&q.eligible&&q.fundedNet>0&&q.cap>0&&q.cap<=policy.cap&&
-   q.wallets>0&&(policy.holders===null||q.wallets<=policy.holders)&&
-   Math.abs(now-q.quoteAt)<=20&&Math.abs(now-q.scanAt)<=24)
-}
-// Compare both amounts at the same price. A price tick or a pre-existing $5
-// balance can never be a deposit. An on-chain instruction is still required.
-function crossings(rows,seen,policy,now){
- const passed=[]
- const active=new Set()
- for(const r of rows){
-   if(!r.vault||!Number.isFinite(r.units)||!Number.isSafeInteger(r.slot)||Math.abs(now-r.at)>6)continue
-   active.add(r.vault)
-   const prior=seen.get(r.vault)
-   if(prior&&r.slot<=prior.slot)continue
-   seen.set(r.vault,{slot:r.slot,units:r.units,at:r.at})
-   if(!prior||r.at-prior.at>7||r.at<prior.at||!eligible(r,policy,now))continue
-   if(prior.units*r.fx<5&&r.units>prior.units&&r.units*r.fx>=5)passed.push({...r,prior:prior.slot})
- }
- for(const k of seen.keys())if(!active.has(k))seen.delete(k)
- return passed.sort((a,b)=>b.rank.fundedNet-a.rank.fundedNet)
-}
+const expired=(p,now)=>!!p&&!p.sold&&!p.receipt&&Number.isSafeInteger(p.deadline)&&now>=p.deadline
+const {eligible,covers,crossings}=require('./strategy.js')
 class Trader{
  constructor(vault,store,chain,update=()=>{},lib=sdk,clock=()=>Date.now()){
   this.v=vault;this.disk=store;this.chain=chain;this.update=update;this.sdk=lib;this.now=clock
@@ -44,7 +21,7 @@ class Trader{
   this.feed=this.chain.listen?.((...args)=>{
    this.observed(...args)?.catch(()=>this.stop('The live vault check failed. Review the budget.'))
   })
-  this.phase='off';this.started=0;this.solUsd=null;this.watch=null
+  this.phase='off';this.started=0;this.solUsd=null;this.watch=null;this.exitRetries=0
  }
  persist(){
   try{this.disk.write(this.v.save())}
@@ -57,7 +34,9 @@ class Trader{
   const d=this.record,p=d.position
   return {exists:true,active:this.active,busy:this.busy,phase:this.phase,note:this.note,
     policy:this.policy,account:this.owner,amount:this.amount,cycles:d.cycles||0,started:this.started,
-    current:p?{symbol:p.r.symbol,mint:p.r.mint,net:p.net,receipt:!!p.receipt,sold:!!p.sold}:null,
+    current:p?{symbol:p.r.symbol,mint:p.r.mint,net:p.net,receipt:!!p.receipt,sold:!!p.sold,
+      deadline:p.receipt||p.sold?null:p.deadline||null}:null,
+    timeouts:d.timeouts||0,timedOut:!!d.last?.timedOut&&!d.last.failed&&!this.active,
     watch:this.watch,pending:d.pending?{signature:d.pending.signature,kind:d.pending.kind}:null,
     last:d.last||null,log:d.log||[],recovery:!!d.recovery,funded:!!d.funded,used:!!d.used,
     backed:!!d.backed,balanceAt:this.balanceAt||0,tokenCount:this.tokenCount??null,
@@ -102,6 +81,7 @@ class Trader{
   const position=p.position||d.position
   if(position){
    last.symbol=position.r.symbol;last.mint=position.r.mint
+   if(p.kind==='sell'&&p.timedOut)last.timedOut=true
    if(p.kind==='reward'&&position.receipt){
     last.token=position.r.quoteSymbol
     last.units=Number(position.receipt.credit)/10**position.r.decimals
@@ -111,7 +91,12 @@ class Trader{
   if(!failed){
    if(p.kind==='fund')d.funded=true
    if(p.kind==='buy')d.position={...p.position,boughtAt:slot}
-   if(p.kind==='sell')d.position.sold=true
+   if(p.kind==='sell'){
+    if(p.timedOut){
+     d.timeouts=(d.timeouts||0)+1
+     delete d.position
+    }else d.position.sold=true
+   }
    if(p.kind==='reward'){d.cycles=(d.cycles||0)+1;delete d.position}
    if(p.kind==='return token'||p.kind==='return SOL')d.recovery=true
   }
@@ -177,13 +162,16 @@ class Trader{
   check(!this.active&&d.funded&&!d.recovery&&!d.pending,'Check your funded balance first.')
   check(d.position||this.amount>=initial(this.solUsd),limitText)
   this.checkRev(rev)
-  this.started=this.now();this.rev++;this.active=true;this.watch=null;this.seen.clear()
+  this.started=this.now();this.rev++;this.active=true;this.watch=null;this.seen.clear();this.exitRetries=0
   this.checked.clear();this.nextCheck=0;this.nextInventory=0
   this.show(d.position?'holding':'watching',d.position?'Watching this position for its own reward.':'Watching for a fresh deposit across $5 with a positive net estimate.')
  }
  async resume(){
   return this.exclusive(async rev=>{
     check(!this.active,'Auto trading is already on.')
+    // A timed sale must always pause for review, including when confirmation
+    // was unknown at submission. Reconcile it separately before any restart.
+    check(!this.record.pending?.timedOut,'Check the pending transaction and review its result before restarting.')
     const tokens=await this.refresh()
     if(this.record.position&&!this.record.position.sold){
      const p=this.record.position
@@ -208,9 +196,14 @@ class Trader{
   }
  }
  async deposit(r,market){
-  const list=await this.chain.signatures(r.vault,null,5)
+  // Failed instructions can fill the first page on a busy vault. Fetch just
+  // headers here and keep the transaction reads bounded by the event window.
+  const list=await this.chain.signatures(r.vault,null,128)
+  let reads=0
   for(const item of list){
    if(item.err||item.slot<=r.prior||item.slot>r.slot||item.signature===this.record.deposit)continue
+   if(Number.isFinite(item.blockTime)&&this.now()/1000-item.blockTime>7)continue
+   if(++reads>5)break
    const tx=await this.chain.transaction(item.signature)
    const e=this.sdk.eventFor(market,tx,item.signature)
    if(e?.kind==='deposit'&&e.slot>r.prior&&e.slot<=r.slot&&e.post===market.ctx.vaultUnits&&
@@ -239,12 +232,15 @@ class Trader{
   const checked={...row.rank,...holders}
   const test=this.sdk.entryTest(plan,event,row,checked,this.policy,this.now()/1000)
   check(test.ok,test.reason)
-  const net=test.net-delivery/SCALE*row.solUsd
-  check(Number.isFinite(net)&&net>0,'Reward delivery and account costs would erase the estimated gain.')
+  const deliveryUsd=delivery/SCALE*row.solUsd,net=test.net-deliveryUsd
+  check(covers(net,test.costs+deliveryUsd,this.policy),'The reward no longer covers your chosen cost buffer.')
   this.checkRev(rev)
   const position={r:compact(row),amount:String(plan.amount),net,
     ctx:{quoteProgram:plan.ctx.quoteProgram,vaultOwner:plan.ctx.vaultOwner},
     deposit:event.sig,entryLamports:Number(plan.lamports)}
+  // Journal the deadline with the pending buy. An uncertain confirmation, a
+  // restart or a stop cannot silently buy the position more time.
+  if(this.policy.maxWaitSec)position.deadline=this.now()+this.policy.maxWaitSec*1000
   d.deposit=event.sig
   const last=await this.send('buy',this.v.sign(plan.buy),plan.lastValidBlockHeight,rev,{position})
   await this.balance(last.slot)
@@ -268,25 +264,41 @@ class Trader{
     }
     this.nextInventory=this.now()+12000
    }
-   const receipt=await this.receipt(r||p.r,p,rpc)
+   let receipt
+   try{receipt=await this.receipt(r||p.r,p,rpc)}
+   catch(e){
+    // The timer authorizes a sale independently of the payout service. A
+    // missing read never counts as a payment or authorizes reward forwarding.
+    if(!expired(p,this.now()))throw e
+   }
    this.checkRev(rev)
-   if(!receipt){
+   if(!receipt&&!expired(p,this.now())){
     this.show('holding','Waiting for '+p.r.symbol+' to pay this budget. Until then the coin stays open and no other buy can start.')
     return
    }
-   p.receipt=receipt;this.persist()
+   if(receipt){p.receipt=receipt;this.persist()}
   }
   if(!p.sold){
-   check(same(r,p.r)&&Math.abs(this.now()/1000-r.at)<8&&r.fx>0&&r.solUsd>0,'Reward received. A current price and the original vault are required to sell.')
-   this.show('selling','Reward verified. Checking a fresh SOL exit for just this position.')
+   const timedOut=expired(p,this.now())
+   check(p.receipt||timedOut,'A verified payment or an approved time limit is required.')
+   const fresh=coin=>same(coin,p.r)&&Math.abs(this.now()/1000-coin.at)<8&&coin.fx>0&&coin.solUsd>0
+   check(fresh(r),'A current price and the original vault are required to sell.')
+   this.show(timedOut?'exiting':'selling',(timedOut?'Time limit reached. ':'Reward verified. ')+'Checking a fresh SOL exit for just this position.')
    const plan=await this.sdk.prepare({r,owner:this.owner,mode:'sell',rpc})
    check(plan.holds.total===BigInt(p.amount)&&plan.sale.amount===BigInt(p.amount)&&plan.sale.minimum>0n&&
      plan.ctx.quoteProgram===p.ctx.quoteProgram&&plan.ctx.vaultOwner===p.ctx.vaultOwner,
      'Position or vault changed. Sale paused to protect other balances.')
-   const [holdings,height]=await Promise.all([this.sdk.balances(r,this.owner,rpc,p.receipt.slot),this.chain.height()])
+   const [holdings,height]=await Promise.all([this.sdk.balances(r,this.owner,rpc,Math.max(p.receipt?.slot||p.boughtAt,r.slot)),this.chain.height()])
    check(this.sdk.matchesBalance(plan,holdings,'sell')&&height+12<plan.lastValidBlockHeight,'Tokens or quote changed before the sale.')
+   check(fresh(this.rows.get(r.mint)),'A current price and the original vault are required to sell.')
    this.checkRev(rev)
-   const last=await this.send('sell',this.v.sign(plan.sell),plan.lastValidBlockHeight,rev)
+   const last=await this.send('sell',this.v.sign(plan.sell),plan.lastValidBlockHeight,rev,{timedOut})
+   this.exitRetries=0
+   if(timedOut){
+    if(this.rev===rev)this.stop('Timed sale confirmed. Auto paused after a missed reward. Check the sale before restarting. Any late reward stays in this account until you return funds.')
+    await this.balance(last.slot)
+    return
+   }
    await this.balance(last.slot)
    this.checkRev(rev)
   }
@@ -358,6 +370,7 @@ class Trader{
   const next=held?null:crossings(rows,this.seen,this.policy,this.now()/1000)[0]
   if(!held&&!next)return
   this.nextCheck=this.now()+2500
+  if(held?.deadline&&!held.receipt&&held.deadline>this.now())this.nextCheck=Math.min(this.nextCheck,held.deadline)
   return this.exclusive(async rev=>{
    try{
     if(held)await this.handlePosition(rev)
@@ -365,15 +378,18 @@ class Trader{
    }catch(e){
     if(this.rev!==rev)return
     const reason=publicError(e)
-    if(!this.record.pending&&this.record.position?.receipt&&!this.record.last?.failed&&
-          /cooldown|rate limiting|limit reached|A current price|Solana could not verify/.test(reason)){
-     // Only retry reads. An ambiguous or failed send is never retried.
+    const position=this.record.position,unpaidExit=expired(position,this.now())
+    if(!this.record.pending&&(position?.receipt||unpaidExit)&&!this.record.last?.failed&&
+          /cooldown|rate limiting|limit reached|A current price|Solana could not verify|current SOL route was unavailable|Jupiter could not build this route|simulation failed|timed out|fetch failed|quote unavailable/i.test(reason)&&this.exitRetries<2){
+     // Only retry reads and unsigned preparations. Never retry an ambiguous
+     // submission. Two retries keep unavailable routes from looping forever.
+     this.exitRetries++
      this.nextCheck=this.now()+15000
-     this.show('delayed','Reward verified. Waiting for a fresh exit or delivery check. '+reason)
-    }else if(this.record.pending||this.record.last?.failed||this.record.position?.receipt){
-     this.stop(reason)
+     this.show('delayed',(unpaidExit?'Timed sale pending. ':'Reward verified. ')+'Retrying checks in 15 seconds ('+this.exitRetries+'/2). '+reason)
+    }else if(this.record.pending||this.record.last?.failed||position?.receipt||unpaidExit){
+     this.stop((unpaidExit?'Timed sale unconfirmed. Check this coin before resuming. ':'')+reason)
     }else if(this.record.position){
-     this.nextCheck=this.now()+5000
+     this.nextCheck=Math.min(this.now()+5000,position.deadline||Infinity)
      this.show('holding','Waiting for the reward. '+reason)
     }else this.show('watching','Skipped '+next.symbol+'. '+reason)
    }

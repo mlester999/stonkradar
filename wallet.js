@@ -231,6 +231,7 @@ async function silentAccount(w){
 }
 const launchedAt=Date.now()
 async function restoreWallet(){
+ if(window.location?.hash==='#simulation')return
  if(linked||busy||restoring||restoreDone||!lastMsg||dialog.open||document.hidden||data.elsewhere)return
  const pref=getHint()
  if(!pref){restoreDone=true;return}
@@ -240,14 +241,14 @@ async function restoreWallet(){
  const serial=++attempt
  try{
    const addr=await Promise.race([silentAccount(w),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),6000))])
-   if(serial!==attempt||linked||busy||!getHint()||dialog.open)return
+   if(serial!==attempt||linked||busy||!getHint()||dialog.open||window.location?.hash==='#simulation')return
    await sendAddress(addr,pref.at)
    if(serial!==attempt||linked||busy||!getHint()||dialog.open){if(!linked&&!busy)sendAddress(null).catch(()=>{});return}
    linked=w;activeAddr=addr;serverAck=!!data.connected;lastAction=pref.at;lastBeat=lastAction
    subscribe(w);draw();restoreDone=true
-   toast(w.name+' reconnected','Public balance restored. Check Auto for your trading budget.')
+   if(window.location?.hash!=='#simulation')toast(w.name+' reconnected','Public balance restored. Check Auto for your trading budget.',5,'restored')
  }catch{
-   if(serial===attempt){
+   if(serial===attempt&&window.location?.hash!=='#simulation'){
      if(linked){clearLocal();sendAddress(null).catch(()=>{})}
      if(!data.elsewhere){
        restoreDone=true;forgetHint()

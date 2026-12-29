@@ -41,7 +41,7 @@ test('simultaneous profitable crossings are ranked by funded net before selectin
 function fixture(config={}){
  let sec=when,trigger=101,credit=false,fake=false,round=0,paidSlot=107
  const sent=[],checks=[],saved=[],owner='budget'
- const v={wallet:owner,policy,record:{cycles:0,funded:true,used:true,backed:true},save(){return structuredClone(this.record)},
+ const v={wallet:owner,policy:{...policy,...config.policy},record:{cycles:0,funded:true,used:true,backed:true},save(){return structuredClone(this.record)},
   sign(tx){assert(tx);return {signature:tx+'-'+round,kind:tx}}}
  const disk={write(data){saved.push(data)}}
  const amount=24000000n
@@ -54,9 +54,11 @@ function fixture(config={}){
   },
   balance:async who=>{assert.equal(who,owner);return config.balance??650000000},
   height:async()=>config.height||400,market:(who,r)=>{assert.equal(who,owner);return ()=>{}},
-  signatures:async addr=>{
-   if(addr==='vault')return [{slot:trigger,signature:'deposit-'+round}]
+  signatures:async (addr,before,limit)=>{
+   if(addr==='vault')return [...Array.from({length:config.failedHeaders||0},()=>({err:true,slot:trigger,signature:'failed'})),
+    {slot:trigger,signature:'deposit-'+round}].slice(0,limit)
    assert.equal(addr,'budget-ata')
+   if(config.receiptError)throw Error('Receipt unavailable')
    return credit?[{slot:paidSlot,signature:'receipt-'+round}]:fake?[{slot:paidSlot,signature:'different-wallet'}]:[]
   },
   transaction:async sig=>({sig}),
@@ -93,6 +95,7 @@ function fixture(config={}){
      if(mode==='pair')assert.equal(deposit.kind,'deposit')
      if(config.delay)await config.delay()
      const sell=mode==='sell'
+     if(sell&&config.saleError)throw Error(config.saleError)
      return {mode,owner,r,ctx,buy:'buy',sell:'sell',lamports:500000000n,amount,
        holds:sell?{...balances,total:config.changed?amount+1n:amount}:{items:[],total:0n},
        sale:{minimum:480000000n,amount},lastValidBlockHeight:500,extra:0,route:0,
@@ -249,4 +252,106 @@ test('an unexpected increase in the purchased coin pauses before any sale, inclu
  assert(!f.t.active)
  assert.match(f.t.note,/same-coin/)
  assert.deepEqual(f.sent,['buy'])
+})
+
+test('a successful deposit can still be verified beneath failed transactions',async()=>{
+ const f=fixture({failedHeaders:64})
+ await f.start();await f.tick()
+ assert.deepEqual(f.sent,['buy'])
+})
+test('cost buffer is required again after simulation and account costs',async()=>{
+ const two={...policy,minCover:2}
+ assert(eligible(post,two,when))
+ assert(!eligible(post,{...policy,minCover:3},when))
+ assert(!eligible({...post,rank:{...rank,costs:NaN}},two,when))
+ const f=fixture({policy:two})
+ await f.start();await f.tick()
+ assert.deepEqual(f.checks,['pair'])
+ assert.deepEqual(f.sent,[])
+ assert.match(f.t.note,/buffer/)
+})
+test('a timer survives Stop and restart and only sells the bot position once',async()=>{
+ const f=fixture({policy:{maxWaitSec:120}})
+ await f.start();await f.tick()
+ const deadline=(when+120)*1000
+ assert.equal(f.t.state().current.deadline,deadline)
+ assert.equal(f.saved.find(e=>e.pending?.kind==='buy').pending.position.deadline,deadline)
+ f.go(115);f.unrelated();await f.tick()
+ f.t.stop();f.go(4);await f.t.resume();await f.tick()
+ assert.equal(f.t.state().current.deadline,deadline)
+ assert.deepEqual(f.sent,['buy'])
+ f.go(1);await f.tick()
+ assert.deepEqual(f.sent,['buy','sell'])
+ assert.equal(f.t.record.position,undefined)
+ assert.equal(f.t.state().timeouts,1)
+ assert.equal(f.t.state().cycles,0)
+ assert(f.t.state().timedOut)
+ assert.equal(f.t.active,false)
+ f.credit();f.go();await f.tick()
+ assert.deepEqual(f.sent,['buy','sell'])
+})
+test('a verified payment takes priority on the deadline and is forwarded after sale',async()=>{
+ const f=fixture({policy:{maxWaitSec:60}})
+ await f.start();await f.tick();f.go(61);f.credit();await f.tick()
+ assert.deepEqual(f.sent,['buy','sell','reward'])
+ assert.equal(f.t.state().timeouts,0)
+ assert.equal(f.t.state().cycles,1)
+ assert(f.t.active)
+})
+test('timer cannot spend changed balances, sign with stale data, or run through Stop',async()=>{
+ for(const c of [{ownReward:true},{holdChanged:true},{changed:true},{}]){
+  const f=fixture(Object.assign(c,{policy:{maxWaitSec:60}}))
+  await f.start();await f.tick();f.go(62)
+  if(!c.ownReward&&!c.holdChanged&&!c.changed)c.delay=()=>f.t.stop()
+  await f.tick()
+  assert.deepEqual(f.sent,['buy'])
+  assert.equal(f.t.active,false)
+  assert.equal(f.t.state().timeouts,0)
+ }
+ const stale=fixture({policy:{maxWaitSec:60}})
+ await stale.start();await stale.tick();stale.go(60)
+ await stale.t.tick([],50)
+ assert.equal(stale.t.phase,'delayed')
+ assert.deepEqual(stale.sent,['buy'])
+ stale.go(16);await stale.tick()
+ assert.deepEqual(stale.sent,['buy','sell'])
+})
+test('a failed reward read never becomes a receipt and a missing route has bounded retries',async()=>{
+ const c={policy:{maxWaitSec:120},receiptError:true}
+ const f=fixture(c)
+ await f.start();await f.tick();f.go(60);await f.tick()
+ assert.deepEqual(f.sent,['buy'])
+ f.go(60);await f.tick()
+ assert.deepEqual(f.sent,['buy','sell'])
+ const g=fixture({policy:{maxWaitSec:120},saleError:'Jupiter could not build this route.'})
+ await g.start();await g.tick();g.go(120);await g.tick()
+ assert.equal(g.t.phase,'delayed')
+ for(let n=0;n<3;n++){g.go(16);await g.tick()}
+ assert.equal(g.t.active,false)
+ assert(g.t.state().current)
+ assert.equal(g.t.state().timeouts,0)
+ assert.deepEqual(g.checks,['pair','sell','sell','sell'])
+ assert.deepEqual(g.sent,['buy'])
+})
+test('failed and unknown timed sales cannot turn into retries, rewards or fake wins',async()=>{
+ for(const flag of [{fail:'sell'},{unknown:true}]){
+  const c={policy:{maxWaitSec:120}},f=fixture(c)
+  await f.start();await f.tick();Object.assign(c,flag);f.go(120);await f.tick()
+  assert.equal(f.t.active,false)
+  assert.equal(f.t.state().timeouts,0)
+  assert(f.t.state().current)
+  assert.equal(f.t.state().cycles,0)
+  f.go(90);await f.tick()
+  assert.deepEqual(f.sent,['buy','sell'])
+  if(flag.unknown){
+   assert(f.t.record.pending.timedOut)
+   c.resolved={slot:341,failed:false}
+   await assert.rejects(f.t.resume(),/pending transaction/)
+   assert.equal(f.t.active,false)
+   await f.t.refresh()
+   assert.equal(f.t.state().timeouts,1)
+   assert(!f.t.state().current)
+   assert(!f.t.active)
+  }
+ }
 })

@@ -13,13 +13,16 @@ const filename='budget-v1.json'
 function check(ok,why='The budget file is invalid or belongs to a different account.'){
  if(!ok)throw new Error(why)
 }
-function validPolicy({owner,lamports,cap,holders,allowIssuer=false}){
+// A budget created before timed exits cannot silently acquire new sell authority.
+function validPolicy({owner,lamports,cap,holders,allowIssuer=false,maxWaitSec=0,minCover=1}){
  check(sdk.checkAddress(owner),'Connect an ordinary Solana wallet.')
  check(Number.isSafeInteger(lamports)&&lamports>0&&lamports<=1e12,'Enter a valid SOL budget.')
  check(Number.isSafeInteger(cap)&&cap>=1&&cap<=1e9,'Enter a market cap from $1 to $1 billion.')
  check(holders===null||Number.isSafeInteger(holders)&&holders>=1&&holders<=10000000,'Enter a positive holder limit or leave it empty.')
  check(typeof allowIssuer==='boolean','Check the reward issuer setting.')
- return {owner,lamports,cap,holders,allowIssuer}
+ check([0,60,120,180,300,600].includes(maxWaitSec),'Select a supported reward wait time.')
+ check([1,2,3].includes(minCover),'Select a supported reward-to-cost ratio.')
+ return {owner,lamports,cap,holders,allowIssuer,maxWaitSec,minCover}
 }
 const b64=b=>b.toString('base64')
 const raw=s=>Buffer.from(s,'base64')

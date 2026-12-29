@@ -1,0 +1,297 @@
+{
+  "cutoff": 1798518220,
+  "coins": 75,
+  "refs": 676,
+  "claims": 410,
+  "payments": 158,
+  "crossings": 124,
+  "distinct": 75,
+  "unresolved": 0,
+  "earliest": 3,
+  "latest": 2106,
+  "median": 14.0,
+  "p90": 305,
+  "withinFive": 15,
+  "entryDelay": 3,
+  "tooEarly": 1,
+  "horizons": [
+    {
+      "seconds": 60,
+      "by": 89,
+      "afterEntry": 88
+    },
+    {
+      "seconds": 120,
+      "by": 93,
+      "afterEntry": 92
+    },
+    {
+      "seconds": 180,
+      "by": 96,
+      "afterEntry": 95
+    },
+    {
+      "seconds": 300,
+      "by": 109,
+      "afterEntry": 109
+    },
+    {
+      "seconds": 600,
+      "by": 123,
+      "afterEntry": 122
+    }
+  ],
+  "agree": 117,
+  "disagree": 3,
+  "noPrice": 4,
+  "followUp": {
+    "entries": 37,
+    "tracked": 12,
+    "paid": 11,
+    "fullSales": 11,
+    "coins": 7,
+    "quickSales": 2,
+    "losses": 9,
+    "positive": 2,
+    "medianPct": -41.38,
+    "aboveFloor": 1,
+    "failed": 44,
+    "failedFees": 616115,
+    "forwardCrossings": 13,
+    "forwardReady": 0,
+    "forwardPassed": 0
+  },
+  "swaps": [
+    {
+      "symbol": "AGI",
+      "quote": "OPENAI",
+      "buy": "PJRRE9hA3TBhjghJkJp7cQnr2ZNYvrFjtnoq3tTeDStkNzauJuJ3faE2Zfxzf4QcfjD8aoyrr2hLYZKH82azyfq",
+      "sale": "5rBtc6xPH76oQ4WEGctv84Cru4vMGiPXwkKDcuFZ7TMP6L8UZNjSvteh4Uvy8WCpEhqKyxuU63su5QH1yqT3dpG2",
+      "paid": "3poLgrRFn3C3U9ZTN6LNcJdTfca7HeKi7bn85sDE6cfwKcx3bj39RmFo7osnPEzWbBEcXzvq8CqeUR8fviJM85Mz",
+      "held": 367,
+      "seconds": 5,
+      "caps": [
+        3329.5643467486752,
+        3407.4878883151323,
+        1462.1995373882414,
+        1440.1645756739504
+      ],
+      "amounts": [
+        24.552072494275397,
+        10.304356795155382,
+        0.1319694227344442,
+        -14.11574627638557
+      ]
+    },
+    {
+      "symbol": "KET",
+      "quote": "FRONTIER",
+      "buy": "5qZu9PmQwT2PsFYvHw5PLjMGEmUBFhEcDf3mzLp9RT4r2JxBr3zFY5NrpgESjnf2wi7yUmUYg24td4gueHvLc7w",
+      "sale": "46ihw8rby2VUpcAm9x9QNdHDg1BURa18arFpcoCJLHLkZrXfUEdhAvCYKNZUv9yqQsS4CbZvUyLwj56PYBtMvJ6S",
+      "paid": "4ZPCVxgNLMU5SnnqS4jBRdmfLo7xo7pgQArzR8kzR31TWtjuXVYyeAiXiqNvVB8s6yLGjXkw1k95nftM6Jr9SaxY",
+      "held": 2512,
+      "seconds": 2,
+      "caps": [
+        8196.59119368518,
+        8303.383416789937,
+        2182.364589483012,
+        2167.9069420267615
+      ],
+      "amounts": [
+        26.060307445582346,
+        6.693505218890289,
+        0.02838326541911663,
+        -19.33841896127294
+      ]
+    },
+    {
+      "symbol": "AGI",
+      "quote": "OPENAI",
+      "buy": "5PoBZHy3SMHYKaENU8ifosXEMHtaTKVEDnH9QrakXD1LnZtZkVm8QTH2AnUdfK4KDjHaA4y4zp9ft11zByP23jXt",
+      "sale": "3U7i5gsBoMdkVtgPgu5kuSxsBEV3o8S8J1AyraLh9torP9WrHgUAArn51eW4yR5tGCWU5a6gKTmx5ygiddVChb93",
+      "paid": "4zK7tXZ25HFDrypnwxDDgSMxD4vEcRhvrg8566AnRCwvQPtfeBgZDrJBgVpFeJx6Fr9hyMcrLQ1uRPyLJPfRuUuN",
+      "held": 367,
+      "seconds": 5,
+      "caps": [
+        3407.4878883151323,
+        3483.7177956222376,
+        1279.1779016674575,
+        1262.105945609267
+      ],
+      "amounts": [
+        23.748248990738315,
+        8.531797745835172,
+        0.12269049952987848,
+        -15.093760745373261
+      ]
+    },
+    {
+      "symbol": "GOON",
+      "quote": "BONER.COM",
+      "buy": "3EMu1DkVbpo6KMsXy9bNjX4ofHJatCTuAY17oSWvVXiXdp38mdVqvxHvkZViGRF4k9XDXVMgHJ8DJxraoboU5jj6",
+      "sale": "2QiPE1EMjiB7VqvgPZkFrk2EspsSEUVD1Ldry1pS5Aw2bh4NiWCZsaaEzxBXn9LdPkWJsPuBM3mP3s4o8AcgELda",
+      "paid": "5959bgEaFvimX8nkMfDL8Fhnf6JK9usSZ4NyXyg4SqSCJdaDXoarEimUGzr9ACG64jUGxN4BvtktsDgSW7GdGczt",
+      "held": 4,
+      "seconds": 4,
+      "caps": [
+        1815.8694114044702,
+        1859.8259855261902,
+        1745.8485426301545,
+        1705.848003903946
+      ],
+      "amounts": [
+        22.76272086384694,
+        20.823486712262174,
+        2.4609615444452664,
+        0.521727392860502
+      ]
+    },
+    {
+      "symbol": "AGI",
+      "quote": "OPENAI",
+      "buy": "5UcUfwqMpb5BWGbPFM7B6HR9cD5jYqva4aaMGjzifPLHqKJtLQJ5waHjq9YxdL6rJuRXx67A9KJTQKVAnVtftuJZ",
+      "sale": "3L9XR16McCT4kirQiyPpwcZsdfN87JzUK1HYkUzHwmuP738Z77Hbh11Q1611VCQRUwa83F5VH2rqWfByk7QriHz8",
+      "paid": "4zK7tXZ25HFDrypnwxDDgSMxD4vEcRhvrg8566AnRCwvQPtfeBgZDrJBgVpFeJx6Fr9hyMcrLQ1uRPyLJPfRuUuN",
+      "held": 367,
+      "seconds": 5,
+      "caps": [
+        3483.7177956222376,
+        3553.7790357125605,
+        1523.5509638655515,
+        1503.7832529322156
+      ],
+      "amounts": [
+        21.598384788475073,
+        9.051279256166225,
+        0.10503326500194511,
+        -12.442072267306905
+      ]
+    },
+    {
+      "symbol": "AGI",
+      "quote": "OPENAI",
+      "buy": "H8GCWZ2xN2Yrh5M2sbVvSL4kzRJ59jnZ4QSxzccWdJg3XE7gqw12N2puiwjBJqZttvshJsD7Y56cr1ZVT6CXEn4",
+      "sale": "3YCDTo488arMSPVb9sQwK8gPF7vnA8aYAjV22qSRVNz4dvHf2ssiETF6PVCgFPm2cHBxuPwSKjyEpRwoSySDyVZq",
+      "paid": "4zK7tXZ25HFDrypnwxDDgSMxD4vEcRhvrg8566AnRCwvQPtfeBgZDrJBgVpFeJx6Fr9hyMcrLQ1uRPyLJPfRuUuN",
+      "held": 367,
+      "seconds": 5,
+      "caps": [
+        3237.390552994612,
+        3329.5643467486752,
+        1553.111313298959,
+        1523.5509638655515
+      ],
+      "amounts": [
+        29.41597944323683,
+        13.42629214276174,
+        0.17107098857645994,
+        -15.818616311898628
+      ]
+    },
+    {
+      "symbol": "FUD",
+      "quote": "PLTRX",
+      "buy": "2VqT9v14NhGbcH2MmCRzdja57CnPSUFSHg2pUcVL75v2Qr4DWWsUWehHEatY6C6L5yw27VbrBPqXYXZSmUTjmLg3",
+      "sale": "3LoqkdzqrK6q1XPwbL8rKPJNBNTZPhMp5UVZRHoqNKbbNEa6aXKi2onD9KrhymDzN5285kui9hNH2c92mw5p67iq",
+      "paid": "5E3RWLEgEj3GFFNPYHewA41CywRdgqT8JmpFGEjDk17LGqTExqwofTvVMfJUyU9yT6moEVmBN4iXWivrULa2vvnn",
+      "held": 1370,
+      "seconds": 1,
+      "caps": [
+        2622.212482652288,
+        2721.483349087466,
+        1844.7869136229456,
+        1789.1133920136583
+      ],
+      "amounts": [
+        42.547734165517944,
+        28.18810956590971,
+        0.4264274970164092,
+        -13.933197102591828
+      ]
+    },
+    {
+      "symbol": "FUD",
+      "quote": "PLTRX",
+      "buy": "U9o1Y2dKB3woZPiTiyyNAWwMHMikrbF6X6JHhMen5ye3vNRNtWTozzNKZo63wREqMxqdgTZHAaPp2Jbxi24Jhvj",
+      "sale": "RBhTqtS7snRHy1FvsLGW9X7xpXYaUfkWEaYwY3NhPcoa3NhtwG8WizgygXfLLxuWTKh4nyRSuoya59RzZ3fazfV",
+      "paid": "2naBvGiEcfm7RcauQsdbbamuXkBqUMxEovZ5Ccur3misSWYkkhM9etLSzphrgnZfJ5QfFThtauPQqY38mVCk7RPf",
+      "held": 643,
+      "seconds": 5,
+      "caps": [
+        3613.8813122935067,
+        3770.7400366620805,
+        3716.8402423164075,
+        3563.2981322139485
+      ],
+      "amounts": [
+        57.19075212174242,
+        54.92535552784657,
+        0.9592389579382451,
+        -1.3061576359576061
+      ]
+    },
+    {
+      "symbol": "GUAP",
+      "quote": "USDT",
+      "buy": "5kJNFjt1bYrzsXLeuqpoAT3aUxyCRm2mzsWVYHoRuZRChK1uDdB5CVY4kZ4XY61kGPUk1EnTicTp8xNyaH2d5Y8R",
+      "sale": "2Rr2vasXvSFvTK4WjPiEfyqr6TuwZyAp5FbgswZNEE2QPD5Ek3AMfhYxG9g5gpw5K3cdd9tmdRniZcv5PFTuNV4e",
+      "paid": "2rcEQN4NZf1QXSrzkMs3AUJo2mBmcVJEkasmivMyx4hZLWT3YrHxPC3ZYiutr2AsytUSzojs32Vp8NH5PCWT6qP8",
+      "held": 533,
+      "seconds": 1,
+      "caps": [
+        4206.266545656042,
+        4379.7421739266565,
+        5304.360450953426,
+        5073.838985146504
+      ],
+      "amounts": [
+        58.93222425311327,
+        69.39038836159611,
+        0.26369963952426806,
+        10.72186374800711
+      ]
+    },
+    {
+      "symbol": "Faucet",
+      "quote": "RUSH",
+      "buy": "2vdoAnFMePfaUYrqEXiYjoVkqmKaHMtVBrer3NtUuZN8QmuCWriNCD7p6c7MLuLoCb4Qu9eDtnedB7sH1fUhLPhE",
+      "sale": "4fDEmAY7WNe1RxMwW9ukK1t4qEm7o9z4pxKBJehjujM7z8mK7WUoT2kou4txABtmETvcsGT7w89vn8ohVMn1TXjN",
+      "paid": "4b3bfmNwhQ1SrPqeRDKmQENLuj8RAjYN8USaWrBad2Hdh3P1EbVFvhRUUaS2bWyrijZifCK2Krjx8DfKnCvZRmyD",
+      "held": 24,
+      "seconds": 1,
+      "caps": [
+        5220.793518474925,
+        5433.036083542428,
+        3223.5906153929063,
+        3125.9279473746305
+      ],
+      "amounts": [
+        65.24640215471314,
+        37.884428686698044,
+        0.36519710659688664,
+        -26.9967763614182
+      ]
+    },
+    {
+      "symbol": "Hero",
+      "quote": "GPRO",
+      "buy": "2QbRhuwV7xgYZxb57PrBGVeUZe2LijuQmXnhVDsZFPDJ24yQXvDpjqcVKKRAiU51ZoXDqUx3z7d7XDtARZ2Cv1o5",
+      "sale": "2QPwLJUun66ViDCn5PyQBwwFciXNubcn6TAcnrDi6nihW4PH9Cs69D9nQZ6qLrVkASy9bK7o9jk3A2jnz3ZqQjVh",
+      "paid": "3z3pWQpPJwJnL6fdGpEJ58cy6ZpizsjkM3B25L88QfWC4AACN7ni8EsTVr4cBTgz78Zi3yL7ujcF9PpKB3ShTVZe",
+      "held": 253,
+      "seconds": 2,
+      "caps": [
+        3461.1274059808575,
+        3766.528904152493,
+        3188.929523149215,
+        2949.835133182717
+      ],
+      "amounts": [
+        109.64677365570594,
+        90.73441452333631,
+        0.5349072464571919,
+        -18.377451885912443
+      ]
+    }
+  ]
+}

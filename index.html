@@ -2,15 +2,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0f12">
 <meta name="description" content="Track new Stonk.fun coins, compare estimated rewards after fees on a $25 trade and get alerts when pots fill. Optional auto trading uses a separate SOL budget."><title>StonkRadar · Reward scanner</title>
 <link rel="icon" type="image/png" href="/stonkradar.png"><link rel="preload" as="font" type="font/woff2" crossorigin href="/geist.woff2">
-<link rel="stylesheet" href="/style.css"><script src="/registry.js"></script><link rel="stylesheet" href="/radar.css"><script src="/decisions.js" defer></script><script src="/ui.js" defer></script><script src="/wallet.js" defer></script><script src="/experience.js" defer></script><script src="/bot.js" defer></script></head>
+<link rel="stylesheet" href="/style.css"><script src="/registry.js"></script><link rel="stylesheet" href="/radar.css"><script src="/decisions.js" defer></script><script src="/ui.js" defer></script><script src="/wallet.js" defer></script><script src="/experience.js" defer></script><script src="/bot.js" defer></script><link rel="stylesheet" href="/simulation.css">
+<script src="/strategy.js" defer></script><script src="/impact.js" defer></script><script src="/simulation.js" defer></script><script src="/study.js" defer></script><script src="/profit-ui.js" defer></script><script src="/simulation-ui.js" defer></script></head>
 <body>
 <header><a class="logo" href="#radar"><img src="/stonkradar.png" width="37" height="37" alt="">Stonk<span>Radar</span></a>
-<nav aria-label="Main navigation"><a data-tab="radar" href="#radar"><i data-i="radar"></i>Scanner</a><a data-tab="stars" href="#stars"><i data-i="star"></i>Watchlist<small id="pinNum" hidden></small></a><a data-tab="activity" href="#activity"><i data-i="pulse"></i>Activity</a></nav>
+<nav aria-label="Main navigation"><a data-tab="radar" href="#radar"><i data-i="radar"></i>Scanner</a><a data-tab="stars" href="#stars"><i data-i="star"></i>Watchlist<small id="pinNum" hidden></small></a><a data-tab="activity" href="#activity"><i data-i="pulse"></i>Activity</a><a data-tab="simulation" href="#simulation"><i data-i="flask"></i>Simulation</a></nav>
+<div class="testMark"><i data-i="shield"></i><span>Virtual funds only</span><b id="mobileSol"></b></div>
 <button class="search" aria-label="Find a token" id="search"><i data-i="search"></i><span>Token or mint address</span><kbd>/</kbd></button>
 <div class="tools"><button class="icon" id="theme" aria-label="Switch theme" title="Switch theme"><i data-i="sun"></i></button><button class="icon" id="alerts" aria-label="Alert history" title="Alert history"><i data-i="bell"></i><em id="alertDot" hidden></em></button><button class="primary" id="connect"><i data-i="wallet"></i><span id="connectText">Connect wallet</span></button></div></header>
 <div class="strip"><button class="row" id="status"><i class="dot"></i><b id="connection">Connecting</b><i data-i="chev"></i></button><span id="scope">Reading Solana</span><span class="div"></span><button id="nearNum"></button><span class="div"></span><button id="hitNum"></button><button id="edgeNum" title="Show only fully funded pots with a positive $25 estimate"></button><span class="grow"></span><button class="row" id="guide" aria-label="How to use"><i data-i="help"></i><span>How to use</span><b>Guide</b></button><button class="rule" id="settings"><i data-i="sliders"></i><span id="trigger">Alert at $4</span></button><button id="autoOpen" class="autoLaunch" data-bot><i data-i="bolt"></i><span>Auto trading</span><small data-bot-status>Checking</small></button></div>
 <div id="autoRiskBar" hidden>
-  <button type="button" data-bot id="autoRiskDetails"><i data-i="warning"></i><span role="status" aria-atomic="true"><strong id="autoRiskTitle"></strong><span id="autoRiskText"></span></span><i data-i="right"></i></button>
+  <button type="button" data-bot id="autoRiskDetails"><i data-i="warning"></i><span><strong id="autoRiskTitle" role="status"></strong><span><span id="autoRiskText"></span> <b id="autoWait" hidden></b></span></span><i data-i="right"></i></button>
   <button type="button" id="quickStop" class="stopNow" data-stop hidden><i data-i="pause"></i>Stop</button>
 </div>
 <div id="toastAnchor"><div id="toast" role="status" aria-live="polite" hidden><i data-i="bell"></i><div><strong id="toastTitle"></strong><div id="toastDetail"></div></div><button class="icon" id="dismiss" aria-label="Dismiss"><i data-i="x"></i></button></div></div>
@@ -58,11 +60,129 @@
 </div></div>
 </section>
 </main>
+<section role="main" id="simulation" aria-labelledby="simTitle" hidden>
+<div class="simPage">
+  <div class="simHeading">
+    <div><h1 id="simTitle">Trading simulator</h1><p id="simIntro">Follow the bot through a $25 trade with virtual SOL.</p></div>
+    <div class="simModes" role="group" aria-label="Simulation mode">
+      <button id="walkMode" aria-pressed="true"><i data-i="play"></i>Walkthrough</button>
+      <button id="marketMode" aria-pressed="false"><i data-i="pulse"></i>Live market</button>
+      <button id="studyMode" aria-pressed="false"><i data-i="clock"></i>History</button>
+    </div>
+  </div>
+  <div class="simPlayer" id="simPlayer">
+    <label for="scenario"><span>Scenario</span><select id="scenario" aria-label="Scenario"></select><i data-i="chev"></i></label>
+    <button id="simReplay" aria-label="Replay" title="Replay from the start"><i data-i="refresh"></i></button>
+    <button id="simPlay" aria-label="Pause"><i data-i="pause"></i></button>
+    <div class="simTimeline"><time id="simElapsed">0:00</time><input id="simSeek" type="range" aria-label="Playback position" min="0" max="22" value="0" step=".1"><time id="simDuration">0:22</time></div>
+    <button id="simNext" aria-label="Next event" title="Next event"><i data-i="next"></i></button>
+    <button id="simSpeed" title="Change speed" aria-label="Playback speed">1×</button>
+  </div>
+  <div id="simSettings" hidden>
+    <div class="paperLine"><span id="paperStatus"></span>
+      <button class="plain" id="pauseTest"><i data-i="pause"></i>Pause</button>
+      <button class="plain" id="paperRules" aria-expanded="false" aria-controls="paperForm"><i data-i="sliders"></i>Rules</button>
+      <button class="plain" id="paperReset"><i data-i="refresh"></i>Reset</button>
+    </div>
+    <form id="paperForm" hidden>
+      <label>Max market cap ($)<input type="number" id="paperCap" min="1" max="1000000000" value="5000" required></label>
+      <label>Max eligible holders<input type="number" id="paperHolders" min="1" max="10000000" placeholder="Any"></label>
+      <label>Minimum reward<select id="paperCover"><option value="2">2× costs</option><option value="3">3× costs</option><option value="1">Positive net</option></select></label>
+      <label>Exit if unpaid<select id="paperWait"><option value="60">1 minute</option><option value="120" selected>2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>
+      <label>Public payout<select id="paperReceipt"><option value="share">Assume a share</option><option value="miss">Assume missed</option></select></label>
+      <button type="submit" class="primary">Reset &amp; apply</button>
+      <p>These rules only affect the virtual account. Applying or resetting clears its positions and history. A public distribution cannot prove this account would qualify.</p>
+    </form>
+  </div>
+  <div class="simGrid">
+    <div class="simStage">
+      <div class="botSpeech" role="status" aria-atomic="true">
+        <svg class="simBot" viewBox="0 0 46 46" aria-hidden="true"><path d="M23 11V7m-4 31-4 4m12-4 4 4M6 21v7m34-7v7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/>
+        <circle cx="23" cy="5" r="3.3" fill="currentColor"/><rect x="9" y="11" width="28" height="26" rx="9" fill="currentColor"/><rect x="12" y="16" width="22" height="15" rx="6" class="botFace"/>
+        <path d="M18.5 22v3m9-3v3" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+        <div><h2 id="botAction"></h2><p id="botSays"></p></div>
+      </div>
+      <div class="simArena" id="simArena">
+        <div class="simToken">
+          <div id="testCoin" data-aim="coin"></div><div class="simIdentity"><strong id="simCoin"></strong><span id="simMeta"></span></div>
+          <div class="simTime"><b id="simClock"></b><span id="simClockLabel"></span></div>
+        </div>
+        <div class="simChart">
+          <div class="chartHead"><div data-aim="funded"><span>Funded pot</span><b id="simFunded"></b></div><span id="simPhase"></span></div>
+          <div id="simPlot" data-aim="chart" aria-hidden="true"></div>
+        </div>
+        <div id="capMove"><span id="moveTitle">Market cap</span><strong id="moveCaps">—</strong><b id="moveChange"></b></div>
+        <div id="simMath">
+          <div><span id="simShareLabel">Est. reward</span><b id="simShare"></b></div>
+          <div><span id="simCostLabel">Est. costs</span><b id="simCosts"></b></div>
+          <div data-aim="estimate"><span id="simNetLabel">Est. net</span><b id="simNet"></b></div>
+        </div>
+        <div class="botPath" aria-label="Virtual trade progress">
+          <span><i data-i="radar"></i>Watch</span>
+          <span data-aim="buy"><i data-i="claim"></i>Buy $25</span>
+          <span data-aim="reward"><i data-i="wallet"></i>Reward</span>
+          <span data-aim="sell"><i data-i="paid"></i>Sell all</span>
+        </div>
+        <div id="simCursor" aria-hidden="true"><svg viewBox="0 0 27 31"><path d="M2 3Q1.7 1.4 3.2 2.1L24 18.8Q25.1 20 23.4 20.4L13.5 20.1 7.5 28Q6.6 29 6.2 27.2Z" fill="currentColor" stroke="#16141e" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Radar</span></div>
+      </div>
+    </div>
+    <div class="simSide">
+      <div class="simWallet">
+        <div class="between"><h2><i data-i="wallet"></i>Test account</h2><span class="testChip">Virtual</span></div>
+        <div class="balanceLine"><strong id="simSol"></strong><span id="simUsd"></span></div>
+        <div class="profitSplit">
+          <div><span>Gains</span><b id="simGains">$0.00</b></div>
+          <div><span>Losses</span><b id="simLosses">$0.00</b></div>
+          <div><span>Net P&amp;L</span><b id="simTotal">$0.00</b></div>
+        </div>
+        <div id="simScore"></div>
+        <div class="simLine"><span>Position</span><b id="simHolding"></b></div>
+        <div class="simLine"><span id="simPaidLabel">Reward</span><b id="simPaid"></b></div>
+        <div class="simLine" id="simProfitLine"><span id="simProfitLabel">Closed net</span><b id="simProfit"></b></div>
+        <div id="simOutcome"></div>
+      </div>
+      <section class="tradeTape"><div class="between"><h2><i data-i="layers"></i>Bot activity</h2><span id="simLogHeading">Example</span></div>
+      <div id="simLog"></div></section>
+    </div>
+  </div>
+  <div id="simTotals" hidden></div>
+  <section id="simResults" aria-label="Trade results">
+    <div class="receiptPane">
+      <div class="between"><h2><i data-i="layers"></i><span id="profitTitle">Trade breakdown</span></h2><span id="resultTag" class="testChip"></span></div>
+      <div id="receiptRows"></div>
+      <p id="receiptInfo"></p>
+    </div>
+    <div class="impactPane">
+      <div class="between"><h2><i data-i="pulse"></i>Market cap</h2><span id="impactTag" class="testChip"></span></div>
+      <div id="impactRows"></div>
+      <div id="stress">
+        <label for="stressSlider">Price move from other traders <output id="stressPct" for="stressSlider"></output></label>
+        <input id="stressSlider" type="range" min="-50" max="25" step=".05" value="0">
+        <div id="stressButtons"><button data-move="-20">−20%</button><button data-move="-5">−5%</button><button data-move="0">Flat</button><button data-move="5">+5%</button><button id="resetMove">Default</button></div>
+        <div id="stressPreview"></div>
+      </div>
+      <p id="impactInfo"></p>
+    </div>
+  </section>
+  <section id="simTrades" hidden>
+    <div class="between"><h2><i data-i="clock"></i>Closed trades</h2><button id="saveTrades" class="plain"><i data-i="claim"></i>Save CSV</button></div>
+    <div id="tradeRows"></div>
+  </section>
+  <section id="watchDesk" hidden>
+    <div class="between"><h2><i data-i="radar"></i>Closest to $5</h2><span id="testCount"></span></div>
+    <p>Choose a coin to inspect. The bot keeps watching every vault. Only a fresh deposit can trigger a test buy.</p>
+    <div id="watchRows"></div>
+  </section>
+  <div class="simNote"><i data-i="info"></i><p id="simNotes"></p></div>
+  <div id="simStudy" hidden></div>
+</div>
+</section>
 <div class="dock" aria-label="Navigation">
 <a data-jump="radar" href="#radar"><i data-i="radar"></i>Radar</a>
-<a data-jump="new" href="#new"><i data-i="rocket"></i>Launches</a>
-<a data-jump="stars" href="#stars"><i data-i="star"></i>Watchlist</a>
+<a data-jump="new" href="#new" aria-label="New launches"><i data-i="rocket"></i>New</a>
+<a data-jump="stars" href="#stars" aria-label="Watchlist"><i data-i="star"></i>Saved</a>
 <a data-jump="activity" href="#activity"><i data-i="pulse"></i>Activity</a>
+<a data-jump="simulation" href="#simulation" aria-label="Simulation"><i data-i="flask"></i>Simulate</a>
 <button data-bot id="autoDock"><i data-i="bolt"></i><span>Auto</span></button>
 </div>
 <footer><button class="row" id="tradeStatus" data-bot title="Open auto trading"><i data-i="lock"></i><span id="tradeFoot">Checking Auto</span></button><span class="div"></span><button id="wire">Launch feed</button><span class="grow"></span><span id="freshness"></span><span class="div"></span><a href="https://stonkfun.xyz" target="_blank" rel="noreferrer">Stonk.fun <i data-i="out"></i></a></footer>
@@ -96,7 +216,11 @@
 <p>Costs include the higher of the pool fee floor or the loss implied by two independent SOL quotes, 0.00003 SOL for network fees, plus your extras. Quotes reflect fees and estimated price impact. The return assumes a payout at current prices. Slippage, rent for new token accounts, price changes and converting your reward are extra. No payout means you keep the trading costs and market risk.</p>
 <p>Only a funded balance of at least $5 that covers costs on a fresh two-way quote appears in green. A positive estimate never guarantees a profit. The scanner can’t tell when balances are snapshotted.</p>
 <h3>What Auto can spend</h3><p>Auto watches every eligible coin within your budget limits. A one-time SOL transfer funds a separate account. A fresh deposit must take the funded pot from below $5 to at least $5. Auto checks its own $25 position, eligible holders, current quotes and account costs. The scanner can use your main wallet balance, so its estimate may differ.</p>
-<p>Auto waits for a confirmed payment in the paired reward token before selling only the coins it bought. Stonk.fun can pay in the coin itself. A changed coin balance pauses trading for review. A missed payout can keep that position open. After a successful sale, it forwards the reward to your main wallet and reuses the SOL. Choose Stop to prevent new submissions. Return funds sends the remaining SOL and tokens to your original wallet.</p>
+<p>The default for new budgets requires your estimated share of the funded pot to be at least twice the estimated trading costs. Even that buffer can disappear if you miss a reward or the price drops.</p>
+<h3>How Auto exits</h3>
+<p>After a verified payment in the paired reward token, Auto attempts to sell only the coins it bought. After a successful sale, it forwards the reward to your main wallet and reuses the SOL. Stonk.fun may pay in the coin itself. A changed balance pauses trading for review.</p>
+<p>New budgets start with a two-minute exit timer. It starts when Auto submits the buy. It measures your wait for a reward. The snapshot time is unknown. If no reward is verified by the deadline, Auto tries to sell even at a loss and pauses after a timed sale. An unavailable route can leave you holding the coin. Choosing Wait indefinitely disables timed sales.</p>
+<p>Choose Stop to prevent new submissions. The timer keeps counting while stopped, so restarting can trigger an immediate sale. Return funds sends remaining SOL and tokens, including any late payments already received, to your original wallet.</p>
 <p>Closing the tab and the 24-hour wallet timeout do not stop a funded bot. Keep the computer awake and the local server running. If the server restarts, unlock your budget and review it before resuming. StonkRadar is experimental and has not been independently audited.</p>
 <p class="fine">For browser alerts, keep this tab open. Sources include Solana, Stonk.fun and Jupiter. Jupiter sees the hypothetical quote size. This independent tool has no affiliation with Stonk.fun.</p>
 <div class="between"><a target="_blank" rel="noreferrer" href="https://stonkfun.xyz/developers#fee-rewards">Fee rules <i data-i="out"></i></a><a target="_blank" rel="noreferrer" href="https://stonkfun.xyz/rewards-disclaimer">Reward conditions <i data-i="out"></i></a></div></dialog>

@@ -6,7 +6,7 @@ Watch new Stonk.fun coins, see which reward pots are filling up, and compare a $
 
 *Example from a live session. Figures change with the market. Even the first result can be an estimated loss.*
 
-[Phone](docs/mobile.png) · [Tablet](docs/tablet.png) · [Guide](docs/guide-mobile.png) · [Auto trading](docs/auto-mobile.png)
+[Phone](docs/mobile.png) · [Tablet](docs/tablet.png) · [Guide](docs/guide-mobile.png) · [Simulation](docs/simulation-mobile.png) · [Auto trading](docs/auto-mobile.png)
 
 ## Open the scanner
 
@@ -17,6 +17,40 @@ python3 -B serve.py --open
 ```
 
 Open [StonkRadar on this computer](http://127.0.0.1:8788/). Wallet extensions work in a browser where you installed them. The layout adapts to phone and tablet sizes. The server listens on this computer only. It does not publish a website to the network.
+
+## Watch a trade without risking money
+
+Open [Simulation](http://127.0.0.1:8788/#simulation) in the navigation. No wallet is needed. Its virtual account starts with 1 test SOL. The animated pointer only highlights the current step. It never clicks a control or sends an order.
+
+![The simulator following a fictional $25 KITE purchase](docs/simulation.png)
+
+1. **Walkthrough** automatically plays a fictional trade. The pot crosses $5, the bot buys $25 of KITE and a reward arrives four seconds later. Watch the full position sell and the reward move to the test wallet. Use the slider, pause, speed, next event or the activity log to inspect any step. The other five examples show missed rewards, delayed payment, a price drop, an unavailable exit and an expensive trade that gets skipped. The clock jumps over long waits.
+2. **Live market** uses public data. It watches all tracked, registered fee vaults and applies Auto’s initial entry rules. Choose **Rules** to try a different market cap, holder limit, reward buffer, wait or payout assumption. **Closest to $5** lets you inspect a coin while the other vaults stay in view. No virtual trade is guaranteed to qualify.
+3. **History** compares wait times against public payouts. Under **How much did the sale move the price?**, select any of 11 recorded trades. Compare changes while the trader held the coin with the effect of the sale itself. Open the buy, reward and sale links to check the public records. Read the [method and limitations](research/README.md).
+
+### See where the money went
+
+The test account shows **Gains**, **Losses** and **Net P&L** for closed trades. Open P&L estimates a full sale at the current pool price, accounting for size, estimated fees and any credited reward. It can disappear when a quote fails. Unsold positions and skipped buys stay out of closed results. The win rate counts positive results divided by completed sales. A small sample can be misleading.
+
+In **Walkthrough**, scroll down to **Market cap** and move **Price move from other traders**. This changes the price before the exit while keeping the example reward fixed. Select **Default** to restore the original scenario.
+
+| Example on a $25 buy | Net sale proceeds | Reward | Net P&L |
+| --- | ---: | ---: | ---: |
+| Flat before the sale | $24.10 | $1.87 | +$0.97 |
+| Price falls 20% before the sale | $19.26 | $1.87 | −$3.87 |
+| No reward, default timed sale | $23.80 | $0 | −$1.20 |
+
+![The effect of a 20% price drop on the test trade](docs/simulation-results.png)
+
+The example follows a constant-product curve. A buy moves the price up and selling the full position pushes it down. The market cap is the marginal price times total supply. The amount you can withdraw depends on reserves and fees. **Est. sale impact vs spot** compares the full sale with valuing all tokens at the pre-sale price at the same fee rate. The proceeds already reflect this difference. [Raydium LaunchLab curves](https://docs.raydium.io/products/launchlab/bonding-curve) and [CPMM math](https://docs.raydium.io/products/cpmm/math)
+
+In **Live market**, open a row in **Closed trades** or choose **Save CSV** before resetting or refreshing. The app marks SOL spent at entry and SOL returned at exit in dollars and subtracts the configured extra costs and network allowance. Reward value is separate from reusable SOL. Return on buys divides aggregate net by dollars spent across closed trades. It excludes changes in the value of idle SOL.
+
+The live test checks for an actual deposit and models an entry at the scanner’s two-way quote. A virtual account cannot receive a real reward. **Assume a share** applies the estimated share at entry to one later verified holder transfer, capped by the funded amount. **Assume missed** assigns zero and waits for the timer. Either way the exit needs a fresh SOL quote for the exact virtual quantity. The model omits final issuer and account checks, account rent, reward forwarding costs, failed transaction fees and actual fills.
+
+Live cap projections use the publicly observed reserves for each side independently. The simulation never changes real liquidity or credits itself with a price increase from a fictional buy. The exit uses the full-size route quote once. A pool-only estimate cannot trigger a buy or close a position. CPMM estimates approximate the effective fee and omit LP fee retention. Missing or stale reserves can prevent an estimate.
+
+Keep the test visible for live checks. Pausing, hiding the page or switching views stops the reads. Time still passes on open positions, so an exit may be checked on return. Reloading or resetting clears the virtual account. Nothing in Simulation starts or stops real trading. **If Auto is already running, use its separate Stop button.**
 
 ### Can I deploy this to Vercel?
 
@@ -39,7 +73,7 @@ A low market cap does not guarantee a large share. The estimate weighs balances,
 **Live trading is experimental and has not been independently audited.** The server can make real trades without another wallet prompt while Auto is running. Only set aside funds you are prepared to lose.
 
 1. Choose **Auto trading** or **Auto** and connect your main Solana wallet. Connection shares your public address. It cannot move funds. The app supports detected Phantom, Backpack, OKX and other compatible Wallet Standard providers. Funding requires Solana v0 transaction signing.
-2. Enter your total budget. The app converts it to an exact amount of SOL. It requires at least $25 in SOL plus 0.02 SOL for account deposits and network fees. Your main wallet also pays the network fee on the single funding transfer. Review the market cap and optional holder limits. Auto scans supported markets across the list. It is independent of the currently selected coin.
+2. Enter your total budget. The app converts it to an exact amount of SOL. It requires at least $25 in SOL plus 0.02 SOL for account deposits and network fees. Your main wallet also pays the network fee on the single funding transfer. Review the market cap, optional holder limit, reward buffer and unpaid exit timer. The choices are fixed for this budget. Auto scans supported markets across the list, independently of the selected coin.
 3. Create a **new budget password**. Never enter a seed phrase, private key or wallet password. Download the encrypted backup, then select that file and verify it with your new password. Keep the file and password separately. The password cannot be reset.
 4. Check the SOL amount, the trading address, the original return address and all limits. Confirm that you understand the risk of losing the full budget and that you authorize recurring trades. **Fund & start Auto** asks your main wallet for one SOL transfer. Reject any unexpected amount, address or permission. Restarting later requires both confirmations again.
 5. Look for **Watching** after Solana confirms funding. No more main-wallet approvals are needed for trades from that budget. The bot never tops itself up from the main wallet. Proceeds are reusable, so total turnover over time may exceed the initial deposit.
@@ -49,12 +83,16 @@ A transaction’s blockhash expires. The budget has no 55-second trading timer. 
 ### What triggers a trade
 
 - **Buy** requires a confirmed fee deposit that takes the registered reward vault from below $5 to at least $5. Old balances, a price-only increase, uncollected fees and an unrelated transfer cannot trigger it. The bot checks the actual Stonk.fun program instruction, holder balances, cap, prices, two-way route, costs, minimum receive amounts and a buy simulation. It skips an entry when any check fails. It accepts only a fresh deposit within seven seconds of its block time. This is an age limit, never a countdown.
-- **Size** is approximately $25 in SOL at the verified price, rounded down to whole lamports. Only one position may be open. Estimated net must remain positive on the funded reward alone. The bot ignores your main wallet’s holdings when calculating its own share. The manual estimate can differ.
-- **Sell** requires a confirmed payment from that same vault into the trading account’s paired-token account after the buy. The bot checks that its position still equals the exact amount bought. It then requests a fresh SOL route, simulates the sale and attempts to sell only that position. The 0.5% slippage tolerance applies to the fresh exit quote. It does not limit how far the coin can fall before the quote.
-- **Reward** stays in the paired asset. After the sale, the bot forwards the verified credit to your original main wallet and reuses the remaining SOL. No reward means the position can remain open indefinitely. A same-coin reward, unexpected balance change, missing route, failed transaction or unresolved confirmation can pause trading. Review the position before resuming.
+- **Size** is approximately $25 in SOL at the verified price, rounded down to whole lamports. Only one position may be open. Auto ignores your main wallet’s holdings when calculating its share. The manual estimate can differ.
+- **Reward buffer** defaults to a funded reward estimate of at least 2× estimated costs. Choose 3× for a larger buffer or any positive net. Auto rechecks after accounting for the latest route, minimum output, account setup and reward delivery. These thresholds do not predict the odds of payment or profit.
+- **Sell** normally follows a confirmed payment from the original vault to the trading account’s paired-token account after the buy. The bot checks that the coin balance still equals the amount bought, requests a fresh SOL route, simulates it and attempts to sell only that position. The 0.5% slippage tolerance applies to the latest quote. It does not limit how far the coin can fall before that quote.
+- **Unpaid exit** defaults to two minutes from buy submission. Choose 1, 2, 3, 5 or 10 minutes, or wait indefinitely. When the deadline passes without a verified receipt, Auto tries to sell even at a loss. A confirmed timed sale pauses Auto for review. The timer continues through Stop and restarts, so resuming can trigger an immediate sale. A failed route can leave you holding tokens. Auto can retry transient checks twice at 15-second intervals. It never blindly resubmits a transaction with unknown status.
+- **Reward** stays in the paired asset. After a normal sale, the bot forwards the verified credit to your original main wallet and reuses the remaining SOL. A late reward after a timed sale can stay in the trading account until you return funds. A same-coin reward, unexpected balance change, missing route, failed transaction or unresolved confirmation can pause trading. Review the position before resuming.
 - **Stop** prevents new submissions. Transactions already sent can still settle. You can stop from the scanner even after disconnecting the main wallet. **Restart** rechecks the existing budget. A server restart never turns trading back on by itself.
 
 Keep the local server running, the computer awake and the network connected. Closing or refreshing the tab does not stop a funded bot. Your main wallet connection can be restored silently on refresh when the provider allows it. It signs out after 24 hours without user input. This is separate from Auto.
+
+Budgets created before timed exits retain their earlier rules of positive estimated net and indefinite waiting. To change fixed limits, stop, return funds and create a new budget after closing the empty account.
 
 **Watch the warning above the scanner.** It shows when real trading is on, when the bot holds a coin and when a transfer is pending. Select the warning to review your budget or use **Stop** immediately. If it says **Auto status unknown**, assume trades may still be running. Reconnect and verify the status before taking any further action. Stop leaves coins in the trading account. There is no automatic stop-loss.
 

@@ -85,6 +85,19 @@ test('refresh reconnects the approved provider without storing an address or req
    assert.deepEqual(again.actions,[])
  }
 })
+test('opening a simulation link defers an approved wallet reconnect until the scanner is visible',async()=>{
+ const tab=page('Phantom')
+ await tab.connect()
+ tab.window.fire('pagehide')
+ const sim=page('Phantom',tab.storage)
+ sim.window.location={hash:'#simulation'}
+ await sim.update()
+ assert.deepEqual(sim.actions,[])
+ assert.deepEqual(sim.messages,[])
+ sim.window.location.hash='#radar'
+ await sim.update()
+ assert.deepEqual(sim.actions,['onlyIfTrusted'])
+})
 test('market updates and synthetic events cannot extend the 24-hour inactivity limit',async()=>{
  const tab=page('OKX Wallet')
  await tab.connect()

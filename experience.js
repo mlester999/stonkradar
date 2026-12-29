@@ -1,5 +1,6 @@
 'use strict'
 function openAlert(mint){
+ if(view==='simulation'){history.replaceState(null,'','#radar');tab()}
  for(const card of Array.from($('flashStack').children))if(card.dataset.coin===mint)card.remove()
  selectMint(mint,true)
 }
@@ -45,7 +46,8 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-reset-list]'))j
    ['radar','Find a coin','Low cap starts at $5K or less. Choose Awaiting deposit for a pot near $5. Check the mint because tickers repeat.'],
    ['target','Watch the funded amount','Yellow is in the vault. Purple is pending. A fresh deposit past $5 can precede a payout. The snapshot may already have happened.'],
    ['people','Read your share','Holders with $20 or more may qualify. Your share depends on how much they own. A small market can still be costly to exit.'],
-   ['warning','Auto trades real money','You can scan without a wallet. Funding Auto allows repeated $25 trades. You can lose the entire budget. Use Stop to turn it off, even if you disconnect your wallet.']
+   ['flask','Watch a test trade','Open Simulation for a moving walkthrough or try live market data with virtual SOL. No wallet is needed.'],
+   ['warning','Auto trades real money','Funding Auto allows repeated $25 trades. A timer can request a sale if the reward never arrives. You can lose the whole budget. Use Stop even if you disconnect your wallet.']
  ]
  function drawGuide(){
    if(!dialog.open)return
@@ -62,8 +64,10 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-reset-list]'))j
  }
  window.drawGuide=drawGuide
  $('guide').onclick=()=>{
+   const demo='<a href="#simulation" class="link" id="guideSim">Watch the simulation '+icon('right')+'</a>'
    batch('walk',`<div class="guideIntro"><div class="guideLabel">Selected coin</div><div id="guideMarket"></div></div>
-   <div class="guideRows">${topics.map(([i,t,s])=>`<div class="guideRow"><div class="guideIcon">${icon(i)}</div><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div>`)
+   <div class="guideRows">${topics.map(([i,t,s])=>`<div class="guideRow"><div class="guideIcon">${icon(i)}</div><div><h3>${t}</h3><p>${s}</p>${i==='flask'?demo:''}</div></div>`).join('')}</div>`)
+   $('guideSim').onclick=()=>dialog.close()
    dialog.showModal();drawGuide();$('walk').scrollTop=0
  }
  $('openLow').onclick=()=>{dialog.close();jumpToPots('small');document.querySelector('[data-small="early"]').click()}

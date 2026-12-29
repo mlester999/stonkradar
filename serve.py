@@ -1,10 +1,11 @@
 """StonkRadar • loopback-only dashboard with a shared read-only market worker."""
 import argparse, collections, json, pathlib, signal, subprocess, sys, threading, time, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import market,common,re,bot_service
+import market,common,re,bot_service,paper
 ROOT=pathlib.Path(__file__).resolve().parent
 app=market.Scanner()
 bot=bot_service.BotService(app)
+simulation=paper.PaperQuotes(app)
 guard=app.cv
 stop=app.stop
 clients=app.clients
@@ -33,6 +34,10 @@ class API(BaseHTTPRequestHandler):
         if not self.valid():return self.respond({},403)
         path=self.path.partition('?')[0]
         if path=='/health':return self.respond(dict(app="StonkRadar",version=3))
+        if path=='/api/simulation':
+            return self.respond(simulation.market())
+        virtual=re.fullmatch(r'/api/simulation/(entry|payout|exit)/([A-Za-z0-9-]{1,96})',path)
+        if virtual:return self.respond(simulation.read(*virtual.groups()))
         if path=='/api/state':
             with guard:payload=encode(dict(app.snapshot(),bot=bot.public()))
             return self.respond(payload)
@@ -68,10 +73,15 @@ class API(BaseHTTPRequestHandler):
             return
         assets={'/':('index.html','text/html; charset=utf-8'),'/ui.js':('ui.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
         assets['/radar.css']=('radar.css','text/css; charset=utf-8')
+        assets['/simulation.css']=('simulation.css','text/css; charset=utf-8')
+        assets['/research/timing.json']=('research/timing.json','application/json')
+        for file in ('rounds','late-entries','follow-up','failed-references','observed','swap-reserves'):
+            assets['/research/'+file+'.csv']=('research/'+file+'.csv','text/csv; charset=utf-8')
+        assets['/study.js']=('study.js','text/javascript; charset=utf-8')
         for file in ('geist','geist-mono','space-grotesk'):
             assets['/'+file+'.woff2']=(file+'.woff2','font/woff2')
         assets['/stonkradar.png']=('stonkradar.png','image/png')
-        for asset in ('registry.js','wallet.js','decisions.js','experience.js','solana.js','bot.js'):
+        for asset in ('registry.js','wallet.js','decisions.js','experience.js','solana.js','bot.js','strategy.js','impact.js','simulation.js','simulation-ui.js','profit-ui.js'):
             assets['/'+asset]=(asset,'text/javascript; charset=utf-8')
         if re.fullmatch(r'/icons/[a-z0-9_-]+[.](png|svg|webp)',path) and (ROOT/path[1:]).is_file():
             assets[path]=(path[1:],'image/'+('svg+xml' if path.endswith('.svg') else path.split('.')[-1]))

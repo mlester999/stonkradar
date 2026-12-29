@@ -65,7 +65,8 @@ class MarketBridge(unittest.TestCase):
         self.a.owner='other'
         with patch.object(service,'spawn',side_effect=AssertionError('no worker')):
             for body in ({'action':'fund','wire':'','confirm':'x'}, {'action':'draft'},
-                         {'action':'create','password':'','lamports':1,'cap':2,'holders':None,'allowIssuer':False}):
+                         {'action':'create','password':'','lamports':1,'cap':2,'holders':None,'allowIssuer':False,
+                          'maxWaitSec':120,'minCover':2}):
                 with self.assertRaises(bot_service.Unavailable):service.execute(body,'tab')
             self.assertFalse(service.execute({'action':'stop'},'tab')['status']['active'])
 
@@ -104,5 +105,15 @@ class LocalService(unittest.TestCase):
         self.assertEqual(self.request('/bot.js')[0],200)
         status=json.loads(self.request('/api/state')[1])['bot']
         self.assertFalse(set(status)&{'token','password','lamports','policy','account','wallet','owner'})
+
+    def test_virtual_account_routes_are_read_only(self):
+        for name in ('strategy.js','simulation.js','simulation-ui.js','simulation.css'):
+            self.assertEqual(self.request('/'+name)[0],200)
+        self.assertEqual(self.request('/paper.py')[0],404)
+        public=json.loads(self.request('/api/simulation')[1])
+        self.assertEqual(set(public),{'rows','solUsd','at'})
+        self.assertEqual(self.request('/api/simulation',{'action':'buy'})[0],404)
+        self.assertEqual(self.request('/api/simulation/sign/first')[0],404)
+        self.assertEqual(json.loads(self.request('/api/simulation/exit/fake')[1]),{'error':'unknown'})
 
 if __name__=='__main__':unittest.main()

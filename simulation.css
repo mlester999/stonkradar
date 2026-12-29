@@ -1,0 +1,568 @@
+/* Simulation stays in the same navigation, with no order or wallet controls. */
+.testMark{display:none}
+.inSim .testMark,.testChip{display:inline-flex;align-items:center;gap:7px;background:color-mix(in srgb,var(--iris) 10%,transparent);color:var(--iris);border-radius:7px;font-size:12.5px;font-weight:610;padding:7px 11px;white-space:nowrap}
+.inSim .testMark{margin-left:auto}
+.inSim :is(.strip,#search,#connect,#alerts,#flashStack,#warning,footer,#autoDock){display:none}
+.inSim #autoRiskBar{margin-top:10px;margin-bottom:0}
+.inSim :is(nav,.dock) [aria-current=page]{color:var(--iris)}
+.inSim nav [aria-current=page]:after{background:var(--iris)}
+#guideSim{margin-top:8px}
+#simulation{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-padding:16px;--purple:color-mix(in srgb,var(--iris) 9%,var(--panel));--inset:clamp(18px,2vw,26px)}
+.simPage{max-width:1196px;margin:0 auto;padding:clamp(18px,3vh,36px) 28px 36px}
+.simHeading,.simPlayer,.paperLine,.simModes,.botSpeech,.simToken,.chartHead,.balanceLine,.simLine,.simNote,.simTimeline{display:flex;align-items:center}
+.simHeading{justify-content:space-between;gap:18px;margin:0 0 20px}
+.simHeading h1{font:670 30px/1.2 Space,Geist,sans-serif;letter-spacing:-.055em;margin:0 0 5px}
+.simHeading p,.botSpeech p,.simNote p,.paperQuiet,#paperForm p{font-size:13px;color:var(--muted);line-height:1.55}
+.simModes,.simPlayer,#simSettings,.simStage,.simWallet,.tradeTape,#simTotals{border:1px solid var(--line);background:var(--panel);border-radius:16px}
+.simModes{padding:4px;gap:4px;border-radius:12px}
+.simModes button{height:36px;white-space:nowrap;flex:1;color:var(--muted);font-size:13px;font-weight:580;border-radius:8px;padding:0 15px}
+.simModes button:hover,.simPlayer button:hover{background:var(--hover);color:var(--text)}
+.simModes button[aria-pressed=true]{color:var(--iris);background:var(--purple)}
+.simPlayer,#simSettings{padding:12px 16px;gap:10px;border-radius:13px;margin-bottom:16px}
+.simPlayer label{display:flex;align-items:center;gap:11px;position:relative;margin:0;padding-right:18px;border-right:1px solid var(--line)}
+.simPlayer select{appearance:none;cursor:pointer;font-size:13px;font-weight:600;margin:0;height:37px;background:var(--layer);border-color:transparent;padding:0 36px 0 13px;width:195px}
+.simPlayer select:hover{border-color:var(--edge)}
+.simPlayer label .ic{position:absolute;right:28px;pointer-events:none}
+.simPlayer button{width:37px;height:37px;border-radius:9px;font-size:13px;font-weight:560;flex-shrink:0;color:var(--muted)}
+#simPlay{color:var(--ink);background:var(--accent);border-radius:50%}
+#simPlay:hover{filter:brightness(.92)}
+#simPlay .ic{stroke-width:2.5}
+#simSpeed{background:var(--layer);color:var(--text);min-width:50px;font:600 13px var(--mono)}
+.simTimeline{flex:1;gap:14px;padding:0 4px}
+.simTimeline time,#simClock,.simEntry time{font:490 12px var(--mono)}
+.simTimeline time:last-child{color:var(--muted)}
+#simSeek{appearance:none;height:33px;cursor:pointer;margin:0;background:transparent}
+#simSeek::-webkit-slider-runnable-track{height:5px;background:linear-gradient(to right,var(--accent) var(--progress),var(--edge) var(--progress));border-radius:5px}
+#simSeek::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:var(--accent);border-radius:50%;margin-top:-4px}
+#simSeek::-moz-range-track{height:5px;background:var(--edge);border-radius:3px}
+#simSeek::-moz-range-progress{height:5px;background:var(--accent)}
+#simSeek::-moz-range-thumb{width:13px;height:13px;background:var(--accent);border-radius:50%;border:0}
+.simGrid{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(328px,1fr);gap:16px}
+.simStage{overflow:hidden;display:flex;flex-direction:column}
+.botSpeech{min-height:112px;gap:16px;padding:18px var(--inset);background:linear-gradient(115deg,var(--purple),color-mix(in srgb,var(--iris) 3%,var(--panel)));border-bottom:1px solid color-mix(in srgb,var(--iris) 15%,var(--panel))}
+.simBot{width:46px;height:46px;flex:none;color:var(--iris)}
+.botFace{fill:var(--panel)}
+.botSpeech h2{font-size:19px;line-height:1.23;display:block;margin-bottom:5px;overflow-wrap:anywhere}
+.botSpeech p{font-size:13.5px;color:color-mix(in srgb,var(--text) 19%,var(--muted));overflow-wrap:anywhere}
+.simArena{flex:1;display:flex;flex-direction:column;position:relative;padding:22px var(--inset) 30px}
+.simToken{gap:12px}
+.simIdentity{min-width:0;flex:1}
+#testCoin{line-height:0;flex:none}
+#testCoin :is(.kite,.pic,.ic){width:44px;height:44px}
+.simIdentity strong{display:block;font-size:18px;font-weight:680;letter-spacing:-.03em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.simIdentity span,.simTime span,.chartHead span,#simMath span,.simLine span,.balanceLine span,#simLogHeading,#simTotals span{display:block;color:var(--muted);font-size:12.5px;font-weight:475}
+.simIdentity span{overflow-wrap:anywhere}
+.simTime{flex:none;text-align:right}
+#simClock{font-size:15px}
+.simTime span{margin-top:3px;font-size:11.5px}
+.simChart{margin:19px 0 17px;border-top:1px solid var(--line);padding:15px 0 0;display:flex;flex:1;flex-direction:column;gap:6px}
+.chartHead{justify-content:space-between}
+#simFunded{font:670 37px/1.18 Space,Geist,sans-serif;letter-spacing:-.055em;display:block;margin-top:2px}
+#simPhase{display:flex;align-items:center;gap:7px;font-weight:570;color:var(--accent);background:color-mix(in srgb,currentColor 9%,transparent);padding:5px 9px;border-radius:7px;font-size:11.5px}
+#simPhase.good{color:var(--good)}#simPhase.iris{color:var(--iris)}
+#simPhase:before{content:'';height:6px;width:6px;background:currentColor;border-radius:50%}
+#simPlot{flex:1;min-height:clamp(115px,15vh,180px);position:relative;font:510 12px var(--mono)}
+#simPlot svg,.simEmpty{position:absolute;inset:0}
+.simEmpty{display:grid;place-items:center;color:var(--muted);font:13px Geist,sans-serif}
+#simMath,#simTotals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:color-mix(in srgb,var(--bg) 60%,var(--panel));padding:15px 0;border-radius:12px}
+#simMath>div,#simTotals>div{padding:0 18px}
+#simMath>div+div,#simTotals>div+div{border-left:1px solid var(--line)}
+#simMath b,#simTotals b{display:block;font:580 18px/1.35 var(--mono);letter-spacing:-.045em;margin-top:5px;overflow-wrap:anywhere}
+.botPath{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-top:19px;gap:9px}
+.botPath>span{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:39px;border:1px solid var(--edge);border-radius:10px;color:var(--muted);font-size:12.5px;font-weight:570}
+.botPath .done{color:var(--good);border-color:color-mix(in srgb,var(--good) 18%,var(--panel))}
+.botPath .missed{color:var(--gold)}
+.botPath .current{color:var(--accent);background:var(--tint);border-color:color-mix(in srgb,var(--accent) 42%,var(--panel))}
+#simCursor{position:absolute;top:0;left:0;z-index:2;pointer-events:none;user-select:none;transition:transform .58s cubic-bezier(.19,.8,.24,1);color:#bba9ff;will-change:transform;filter:drop-shadow(0 2px 4px #0d092d38)}
+#simCursor svg{width:23px;height:26px;display:block;transform-origin:top left}
+#simCursor span{position:absolute;left:17px;top:19px;padding:3px 8px;border-radius:4px 8px 8px;font:680 11.5px/1.25 Geist,sans-serif;letter-spacing:-.025em;color:#21193f;background:#bba9ff}
+#simCursor.flip span{left:auto;right:21px;border-radius:8px 4px 8px 8px}
+#simCursor.above span{top:13px}
+.simSide{display:flex;flex-direction:column;gap:16px;min-width:0}
+.simWallet,.tradeTape{padding:21px var(--inset)}
+.simWallet h2,.tradeTape h2{font-size:17px;gap:9px}
+.simWallet h2 .ic,.tradeTape h2 .ic{color:var(--iris);width:19px;height:19px}
+.testChip{font-size:11px;padding:3px 8px}
+.balanceLine{align-items:baseline;gap:12px;margin:13px 0 10px;flex-wrap:wrap}
+#simSol{font:660 29px/1.25 Space,Geist,sans-serif;letter-spacing:-.055em}
+.simLine{justify-content:space-between;padding:6px 0;gap:14px}
+.simLine span{font-size:13px;flex-shrink:0}
+.simLine b{font:520 13px var(--mono);max-width:63%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#simProfitLine{border-top:1px solid var(--line);margin-top:10px;padding:12px 0 0}
+#simProfitLine span{font-weight:580;color:var(--text)}
+#simProfit{font:660 20px/1.4 var(--mono);letter-spacing:-.04em}
+#simOutcome{font-size:12px;line-height:1.4;color:var(--muted);min-height:17px;margin-top:5px}
+.tradeTape{flex:1}
+#simLog{margin-top:12px}
+.simEntry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;width:100%;font-size:12.5px;gap:12px;min-height:39px;text-align:left;font-weight:525}
+.simEntry+.simEntry{border-top:1px solid var(--line)}
+.simEntry span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.simEntry time{font-size:11px;color:var(--muted)}
+.simEntry b{font:530 12px var(--mono);text-align:right;overflow-wrap:anywhere}
+button.simEntry:hover span{color:var(--iris)}
+.simEntry:first-child span{font-weight:675}
+.simNote{align-items:flex-start;gap:10px;color:var(--sub);padding:17px 3px}
+.simNote .ic{margin-top:2px}
+.simNote p{font-size:12.5px}
+.paperLine{gap:8px}
+.paperLine button{font-size:12.5px}
+#paperStatus{color:var(--muted);font-size:13px;margin-right:auto}
+#paperForm{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:12px;align-items:end;border-top:1px solid var(--line);margin-top:12px}
+#paperForm label :is(input,select){font-size:13px;padding-inline:9px}
+#paperForm p{grid-column:1/-1;font-size:12px}
+#simTotals{margin-top:15px;background:var(--panel);grid-template-columns:repeat(4,1fr)}
+#simSettings:not([hidden])+.simGrid .simEntry b{font:500 11.5px/1.45 Geist,sans-serif;max-width:119px;padding:4px 0}
+@media(min-width:1181px) and (max-width:1330px){
+  header{gap:22px;padding:0 17px}nav{gap:18px}.search{width:204px}.search kbd{display:none}
+}
+@media(min-width:761px) and (max-width:1040px){
+  header{gap:12px}nav{gap:13px}nav a{font-size:12.5px}nav .ic{display:none}
+  .tools .primary{margin-left:2px}
+}
+@media(min-width:761px) and (max-width:825px){
+  nav{gap:10px}nav a{font-size:12px}
+  header .logo{font-size:17px}header .logo img{width:26px;height:26px}
+  .search,header .tools .icon{width:31px}
+  .tools .primary{padding:0 9px}.tools #connectText{max-width:85px;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:1020px){
+ .simPage{padding:20px 16px 26px}
+ .simGrid{grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);gap:12px}
+ .simSide{gap:12px}
+ #simulation{--inset:16px}
+ .simPlayer,.simPlayer label{gap:6px}
+ .simPlayer label{padding-right:12px}
+ .simPlayer label .ic{right:21px}
+ .simPlayer label span{display:none}
+ .simPlayer select{width:178px}
+ .simWallet,.tradeTape{padding:18px var(--inset)}
+ .botSpeech{min-height:126px;padding:14px 16px;gap:10px}
+ .botSpeech h2{font-size:17px}
+ .botSpeech p{font-size:13px}
+ .simBot{width:38px;height:38px}
+ #simMath>div{padding:0 12px}
+ #simMath b{font-size:16px}
+ .simEntry{font-size:12px;gap:7px}.simEntry b{font-size:11px}
+ .simIdentity span{font-size:11.75px}
+ .botPath{gap:6px}.botPath>span{gap:4px;font-size:12px}
+ .botPath .ic{width:15px}
+ #paperForm{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .dock{grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:2px}
+ .inSim .dock{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .dock>*{font-size:10.75px}
+ .inSim header .testMark{font-size:11.5px;padding:6px 8px}
+ .inSim #theme{display:inline-flex;margin-left:4px}
+ .simPage{padding:5px var(--side) 24px;max-width:618px}
+ .simHeading{flex-direction:column;align-items:stretch;gap:12px;margin-bottom:10px}
+ .simHeading h1{font-size:24px;margin-bottom:3px}
+ .simHeading p{font-size:12.5px}
+ .simModes{border-radius:11px;padding:3px}
+ .simModes button{height:34px;font-size:12.5px;padding:0 5px}
+ .simGrid{display:flex;flex-direction:column;gap:12px}
+ .simStage,.simWallet,.tradeTape{border-radius:14px}
+ .simPlayer{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px 36px 42px;gap:4px;padding:7px 8px 0;margin-bottom:11px}
+ .simPlayer label{padding:0;border:0}.simPlayer select{width:100%;font-size:12.5px;height:36px;padding-left:10px;padding-right:23px}
+ .simPlayer label .ic{right:6px;width:14px}
+ .simPlayer button{width:36px;height:36px}
+ .simPlayer #simSpeed{min-width:42px;font-size:12px}
+ .simTimeline{grid-column:1/-1;grid-row:2;gap:10px}
+ .simTimeline time{font-size:11px}
+ .botSpeech{min-height:108px;padding:12px 14px;gap:10px}
+ .botSpeech p{font-size:12.5px;line-height:1.43}
+ .botSpeech h2{font-size:16px;margin-bottom:4px}
+ .simArena{padding:14px var(--inset) 25px}
+ .simToken{gap:10px}
+ #testCoin :is(.kite,.pic,.ic){width:36px;height:36px}
+ .simIdentity strong{font-size:16px}
+ .simIdentity span,.simTime span{font-size:11px}
+ #simClock{font-size:13px}
+ .simChart{margin:13px 0;padding-top:10px;gap:3px}
+ #simPlot{min-height:clamp(75px,11dvh,118px)}
+ #simFunded{font-size:30px}
+ #simMath{padding:11px 0;border-radius:10px}
+ #simMath>div{padding:0 10px}
+ #simMath b{font-size:15px;margin-top:3px}
+ #simMath span,.chartHead span{font-size:11.5px}
+ .botPath{padding-top:12px;gap:5px}
+ .botPath>span{font-size:11.5px;gap:3px;height:35px;border-radius:8px}
+ .botPath .ic{width:13px}
+ #simCursor svg{width:20px;height:22px}
+ #simCursor span{font-size:10px;padding:2px 6px}
+ #simCursor.above span{top:11px}
+ #simCursor.flip span{right:18px}
+ .simWallet,.tradeTape{padding:16px}
+ .balanceLine{margin:10px 0 6px}
+ .simEntry{font-size:12.5px;gap:9px}.simEntry b{font-size:12px}
+ .paperLine{display:grid;grid-template-columns:1fr 1fr}
+ .paperLine button{height:33px}
+ #paperStatus{grid-column:1/-1;font-size:12px}
+ #simSettings{margin-bottom:10px;padding:10px 12px}
+ #paperForm{grid-template-columns:1fr 1fr;gap:8px}
+ #paperForm label{margin:6px 0 0;font-size:11.5px}
+ #paperForm label :is(input,select){font-size:12px;height:36px;padding-inline:5px}
+ #simTotals{grid-template-columns:1fr 1fr;row-gap:17px}
+ #simTotals>div:nth-child(3){border-left:0}
+}
+@media(max-width:389px){
+ #simulation{--inset:12px}
+ .dock>*{font-size:10px}
+ .botSpeech{min-height:110px;gap:7px;padding:10px 11px}
+ .botSpeech h2{font-size:15px}
+ .simBot{width:31px;height:31px}
+ .botPath .ic{display:none}
+ #simMath span{font-size:11px}
+ #simMath b{font-size:14px}
+ #simMath>div{padding:0 8px}
+ .simPlayer{grid-template-columns:minmax(0,1fr) repeat(3,32px) 38px;gap:2px}
+ .simPlayer #simSpeed{min-width:38px;font-size:11px}
+ .simPlayer select{font-size:12px;padding-left:7px}
+ .simPlayer button{width:32px;height:32px}
+ .inSim header #theme{display:none}
+ .simIdentity span{font-size:10.5px}
+}
+@media(max-width:354px){
+ .simPlayer select{font-size:11px}
+ .simEntry{font-size:11.5px}.simEntry b{font-size:10.75px}
+ .simTime span{font-size:10px}
+ #simMath>div{padding:0 6px}
+ #simMath span{font-size:10.5px}
+ .simModes button{font-size:12px}
+ .simEntry{gap:6px}
+ .simIdentity span{line-height:1.4}
+ #simSettings:not([hidden])+.simGrid .simEntry b{max-width:85px}
+}
+@media(max-height:770px) and (min-width:761px){
+ .simPage{padding-block:14px}
+ .simHeading{margin-bottom:12px}
+ .simHeading h1{font-size:25px}
+ .simPlayer{padding-block:8px;margin-bottom:10px}
+ .simArena{padding-block:15px 26px}
+ .simChart{margin-block:13px;padding-top:10px}
+ .botSpeech{min-height:94px;padding-block:12px}
+ .simWallet,.tradeTape{padding-block:14px}
+ .simEntry{min-height:32px}
+ #simPlot{min-height:89px}
+}
+@media(max-height:690px) and (max-width:760px){
+ .simHeading h1,.simHeading p{display:none}
+ .simHeading{gap:0}
+ .simPage{padding-top:0}
+ .simArena{padding-block:10px 23px}
+ .simChart{margin-block:8px;padding-top:7px}
+ #simPlot{min-height:64px}
+ .botSpeech{min-height:94px}
+ .simHeading>div:first-child{display:none}
+}
+@media(prefers-reduced-motion:reduce){#simCursor{transition:none}}
+
+#mobileSol{display:none}
+#simulation:target:focus{outline:none}
+@media(max-width:760px){
+ .testMark span{display:none}
+ #mobileSol{display:inline;font:580 11.5px var(--mono);letter-spacing:-.025em}
+ .simHeading p{font-size:12px}
+ .simPlayer button,.simPlayer label,.simPlayer select{min-height:36px}
+}
+@media(max-width:760px) and (max-height:790px){
+ .simHeading p{display:none}
+ .simHeading{gap:8px}
+ .simHeading h1{font-size:21px;line-height:1.15}
+ .simArena{padding-top:11px}
+ .simChart{margin-block:10px;padding-top:8px}
+ .botSpeech{min-height:100px}
+ #simPlot{min-height:clamp(62px,10vh,78px)}
+}
+@media(max-width:760px) and (max-height:715px){
+ .simHeading>div:first-child{display:none}
+ .inSim header{height:calc(48px + env(safe-area-inset-top))}
+ .simHeading{margin-bottom:7px}
+ .simModes button{height:32px}
+ .simPlayer,#simSettings{margin-bottom:8px}
+ .simPlayer{padding:4px 7px 0;row-gap:0}
+ #simSeek{height:27px}
+ .simArena{padding-block:10px 23px}
+ .botSpeech{min-height:90px;padding-block:8px}
+ .botSpeech p{font-size:12px}
+ #simMath{padding:8px 0}
+ .botPath{padding-top:8px}
+ #simFunded{font-size:25px}
+}
+@media(max-width:760px) and (max-height:620px){
+ .inSim .dock{height:calc(49px + var(--safe-bottom))}
+ .inSim .dock>*{gap:2px}
+ .inSim .dock .ic{height:18px;width:18px}
+ .inSim header{height:calc(42px + env(safe-area-inset-top))}
+ .simHeading{margin-bottom:6px}
+ .simModes{padding:2px}
+ .simPlayer{margin-bottom:6px}
+ .botSpeech{min-height:78px;gap:7px}
+ .botSpeech h2{font-size:14px;margin-bottom:3px}
+ .botSpeech p{font-size:11.75px;line-height:1.3}
+ .simBot{width:25px;height:25px}
+ .simIdentity strong{font-size:14px}
+ .simIdentity span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #testCoin :is(.kite,.pic,.ic){width:30px;height:30px}
+ .simChart{margin-block:6px;padding-top:5px}
+ .chartHead>div{display:flex;align-items:center;gap:6px}
+ #simFunded{font-size:22px}
+ #simPhase{font-size:10.5px;padding:3px 6px}
+ #simPlot{min-height:46px}
+ .botPath>span{height:31px}
+ #simMath{padding:6px 0}
+ #simMath b{margin-top:0}
+ .simArena{padding-block:7px 22px}
+}
+@media(max-width:760px) and (max-height:465px) and (orientation:landscape){
+ .inSim .simPage{max-width:none}
+ .inSim header{display:none}
+ .inSim .simHeading{margin-block:6px}
+ .inSim .simPlayer{display:flex;padding:2px 7px;gap:6px}
+ .inSim .simTimeline{gap:6px}
+ .inSim .simPlayer select{width:157px}
+ .inSim .simStage{display:grid;grid-template-columns:34% minmax(0,1fr)}
+ .inSim .botSpeech{flex-direction:column;align-items:flex-start;justify-content:center}
+ .inSim .simChart{position:relative;margin:5px 0}
+ .inSim .chartHead{justify-content:start;gap:10px}
+ .inSim #simPlot{position:absolute;right:0;top:0;width:37%;min-height:33px}
+ .inSim .simIdentity span{font-size:11px}
+ .inSim .simTime span{font-size:10px}
+ .inSim .simArena{padding-block:6px 22px}
+ .inSim .simWallet #simSol{font-size:22px}
+ .inSim .simHeading>div:first-child{display:flex;justify-content:space-between;align-items:center}
+ .inSim .simHeading{display:grid;grid-template-columns:1fr 1fr}
+ .inSim .simHeading h1{display:block;font-size:17px}
+ .inSim .simHeading h1:after{content:" · Test SOL";color:var(--iris)}
+}
+
+.reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.studyCard{min-width:0;padding:var(--inset);border:1px solid var(--line);background:var(--panel);border-radius:16px}
+.studyCard small{font:540 12px var(--mono);color:var(--iris)}
+.studyCard h2{font-size:22px;line-height:1.25;margin:12px 0 9px}
+.studyCard h3{font-size:17px;margin-bottom:7px}
+.studyCard p,.studyCard summary,.studyCard a{font-size:13.5px;line-height:1.6}
+.studyCard p{color:var(--muted)}
+.studyCard p+p{margin-top:10px}
+.studyStats{display:flex;align-items:center;gap:clamp(24px,3vw,55px);margin-block:19px 24px;padding-block:17px;border-block:1px solid var(--line)}
+.studyStats span{font-size:12px;color:var(--muted)}
+.studyStats b{display:block;font:650 28px/1.35 Space,sans-serif;letter-spacing:-.045em}
+.horizon{display:flex;gap:6px;margin-top:16px}
+.horizon button{height:37px;flex:1;background:var(--layer);font-size:13px;border-radius:8px;font-weight:570}
+.horizon button[aria-pressed=true]{background:var(--tint);color:var(--accent);box-shadow:inset 0 0 0 1px currentColor}
+.horizon button:hover{color:var(--accent)}
+#studyBar{height:10px;background:var(--ghost);border-radius:4px;position:relative;margin-block:16px 10px;overflow:hidden}
+#studyBar:before{content:'';position:absolute;inset:0 auto 0 0;width:var(--inside);background:var(--accent);transition:width .2s ease}
+#studyAnswer,.studyCard summary,.studySources{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+#studyAnswer strong{color:var(--accent);font-size:13px}
+#studyAnswer span{font-size:12px;color:var(--muted)}
+.studyCard .studyCaveat{font-size:12.5px;margin-top:18px}
+.studyCard a,.studyCard summary{font-weight:565;cursor:pointer;gap:4px}
+.studyCard a{color:var(--iris)}
+.studyCard a:hover{text-decoration:underline}
+.studyCard a .ic{height:13px;width:13px}
+.caseRows{margin-block:17px 20px}
+.caseRows>div{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;padding:13px 0;border-bottom:1px solid var(--line)}
+.caseRows>div:first-child{font-size:12px;color:var(--muted);padding-top:2px}
+.caseRows>div>:last-child{text-align:right}
+.caseRows>div:last-child{border-bottom:0;padding-bottom:0}
+.caseRows strong{grid-column:1/3;font-size:15px;font-weight:600}
+.caseRows a{justify-self:start}
+.caseRows time,.caseRows b{font:530 13px var(--mono)}
+.caseRows .bad{font-weight:640}
+.studyWide{grid-column:1/-1}
+.studyCard details{margin-top:18px;border-top:1px solid var(--line);padding-top:15px}
+.studyCard details[open] summary{margin-bottom:10px}
+.studyCard details[open] summary .ic{transform:rotate(180deg)}
+.studySources{margin-top:14px;gap:10px}
+@media(max-width:940px){
+ .simModes button{font-size:12px;padding-inline:10px}
+ .studyStats{gap:20px}
+ .studyStats b{font-size:23px}
+ .caseRows>div{grid-template-columns:.85fr 1.15fr auto}
+}
+@media(max-width:760px){
+ .reviewGrid{grid-template-columns:1fr;gap:12px}
+ .simModes button{gap:5px;font-size:12.5px;padding-inline:5px}
+ .simModes .ic{width:14px}
+ .studyCard h2{font-size:19px}
+ .studyCard h3{font-size:16px}
+ .studyCard p,.studyCard summary,.studyCard a{font-size:12.75px}
+ .studyStats{margin-block:15px 19px;padding-block:12px;justify-content:space-between}
+ .horizon button{font-size:12px}
+}
+@media(max-width:400px), (max-height:465px) and (orientation:landscape){
+ .simModes button{font-size:12px}
+ .simModes .ic{display:none}
+ .caseRows>div{gap:4px}
+ .caseRows time,.caseRows b{font-size:11.75px}
+ .caseRows>div:first-child,.horizon button{font-size:11px}
+ .studyStats{gap:7px}
+ .studyStats b{font-size:21px}
+ .studyStats span{font-size:11.5px}
+}
+
+
+#watchDesk{margin-top:16px;padding:20px var(--inset) 8px;border:1px solid var(--line);background:var(--panel);border-radius:15px}
+#watchDesk h2{font-size:17px}
+#watchDesk h2 .ic{color:var(--iris)}
+#testCount,#watchDesk p{font-size:12.5px;color:var(--muted)}
+#watchDesk p{line-height:1.55;margin:8px 0 14px}
+#watchRows button{display:grid;width:100%;min-width:0;grid-template-columns:auto minmax(0,1fr) 22% 25% 16%;align-items:center;text-align:left;padding:13px 6px;gap:12px;border-top:1px solid var(--line)}
+#watchRows button:disabled{opacity:.8}
+#watchRows button[aria-pressed=true]{color:var(--iris)}
+#watchRows button:hover:enabled{background:var(--hover)}
+#watchRows strong,#watchRows small{display:block;font-size:13px;font-weight:610;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#watchRows small{font-size:11.5px;font-weight:450;color:var(--muted);margin-top:3px}
+#watchRows .deskName{min-width:0}
+#watchRows .deskName small{font-family:var(--mono)}
+#watchRows :is(.deskValue,.deskNet){text-align:right}
+#watchRows :is(.deskValue,.deskNet) strong{font:570 14px var(--mono)}
+@media(max-width:760px){
+ .paperLine{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .paperLine button{padding:0 4px;font-size:12px;gap:5px}
+ #watchDesk{padding-top:15px}
+ #watchRows button{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:9px;padding-inline:0}
+ #watchRows .deskFacts{display:none}
+ #watchRows small{font-size:10.75px}
+ #watchRows :is(.deskValue,.deskNet) strong{font-size:12px}
+ #watchRows :is(.deskValue,.deskNet){max-width:115px}
+}
+@media(max-width:376px){
+ #watchRows button{grid-template-columns:minmax(0,1fr) auto auto}
+ #watchRows .pic{display:none}
+}
+@media(max-width:760px) and (min-height:466px){
+ .inSim #autoRiskBar:not([hidden])~#simulation .simHeading>div:first-child{display:none}
+ .inSim #autoRiskBar:not([hidden])~#simulation .simPage{padding-top:10px}
+}
+
+/* Closed profit is separate from the estimate on an open position. */
+.profitSplit,#simResults,.pastMath{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.profitSplit{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-block:1px solid var(--line);padding:11px 0}
+.profitSplit span,#simScore,#moveTitle,.resultLine span,.effectLine span,#stressPreview span{font-size:12.5px;color:var(--muted)}
+.profitSplit b{display:block;font:570 17px/1.3 var(--mono);letter-spacing:-.045em;margin-top:4px;overflow-wrap:anywhere}
+.profitSplit>div:last-child{text-align:right}
+.profitSplit>div:last-child span{color:var(--text);font-weight:620}
+#simScore{margin:8px 0 6px;font-size:12px}
+#capMove,.effectLine,.resultLine,#stressPreview,#stress label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#capMove{margin:0 1px 14px;min-height:20px;flex-wrap:wrap}
+#moveCaps,#moveChange,.effectLine strong,.effectLine b,.resultLine b,#stressPct,#stressPreview b,#tradeRows b{font:540 13px/1.45 var(--mono);letter-spacing:-.028em}
+#moveCaps,.effectLine strong{margin-left:auto}
+#moveChange,.effectLine b{font-weight:615}
+#moveChange:empty{display:none}
+#simResults,#simTrades{margin-top:16px}
+.receiptPane,.impactPane,#simTrades{min-width:0;border:1px solid var(--line);background:var(--panel);padding:var(--inset);border-radius:16px}
+#simResults h2,#simTrades h2{font-size:17px;gap:8px}
+:is(#simResults,#simTrades) h2 .ic{color:var(--iris);width:19px;height:19px}
+#impactTag{display:inline-block;max-width:46%;text-overflow:ellipsis;overflow:hidden}
+#receiptRows,#impactRows{margin:15px 0 11px}
+.resultLine,.effectLine{padding:6px 0}
+.resultLine span,.effectLine span{font-size:13px}
+.resultLine b{font-weight:470;color:var(--text)}
+.resultEnd{margin:6px 0 0;padding-top:11px;border-top:1px solid var(--line)}
+.resultEnd span,.resultEnd b{font-weight:600}
+#simResults .resultEnd .bad,#simTrades .resultEnd .bad{color:var(--red)}
+#simResults .resultEnd .good,#simTrades .resultEnd .good{color:var(--good)}
+.resultEnd:last-child :is(span,b){font-size:15px}
+.resultEnd:last-child span{color:var(--text)}
+#simResults p,#simTrades p{font-size:12.5px;color:var(--muted);line-height:1.55}
+#stress{margin:14px 0 12px;border-block:1px solid var(--line);padding:13px 0}
+#stress label{font-size:13px;margin:0}
+#stressPct{color:var(--iris);font-weight:650}
+#stressSlider{margin:0;padding:0;cursor:pointer;background:none;box-shadow:none;border:0;height:32px;width:100%;accent-color:var(--iris)}
+#stressButtons{display:flex;gap:5px}
+#stressButtons button{flex:1;font-size:12px;font-weight:570;background:var(--layer);height:33px;border-radius:8px}
+#stressButtons button:hover{color:var(--iris)}
+#stressButtons button[aria-pressed=true]{background:var(--purple);color:var(--iris);box-shadow:inset 0 0 0 1px currentColor}
+#stressPreview{margin-top:13px}
+#stressPreview b{font-size:15px}
+#simTrades{padding-block:15px 3px}
+#simTrades>.between{margin-bottom:10px}
+#saveTrades{font-size:13px;height:34px}
+#tradeRows summary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(80px,auto) auto;gap:16px;align-items:center;cursor:pointer;border-top:1px solid var(--line);padding:14px 0}
+#tradeRows summary strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;margin-bottom:4px}
+#tradeRows summary small{color:var(--muted);font-size:12px}
+#tradeRows summary>small{text-align:right;font-family:var(--mono)}
+#tradeRows summary .ic{width:15px}
+#tradeRows [open] summary .ic{transform:rotate(180deg)}
+.pastMath{gap:40px;padding-bottom:14px}
+#simTrades .pastMath p{margin-top:13px}
+.simWallet .balanceLine{margin:10px 0 13px}
+.simWallet .simLine{padding-block:4px}
+.simWallet #simProfitLine{margin-top:7px;padding:9px 0 0}
+.simWallet #simProfit{font-size:17px}
+#simSettings:not([hidden])+.simGrid .tradeTape{min-height:112px}
+@media(min-width:761px){
+ .simGrid .simWallet,.simGrid .tradeTape{padding-block:16px}
+ .simGrid .simEntry{min-height:34px}
+ .simGrid .simChart{margin-bottom:10px}
+}
+@media(min-width:761px) and (max-width:960px), (max-width:420px){
+ .profitSplit b{font-size:14px}
+ .profitSplit span,#simScore{font-size:11.5px}
+ .profitSplit{gap:6px}
+ .simWallet #simProfit{font-size:15px}
+ #simResults h2,#simTrades h2{font-size:15px}
+ #simResults :is(.resultLine,.effectLine) span,#stress label{font-size:12px}
+ #simResults :is(.resultLine,.effectLine) :is(strong,b),#stressPct{font-size:12px}
+ #stressButtons button{font-size:11.5px}
+}
+@media(max-width:760px){
+ #simResults,.pastMath{grid-template-columns:1fr;gap:12px}
+ #simResults,#simTrades{margin-top:12px}
+ #simTrades #tradeRows summary{gap:8px;grid-template-columns:minmax(0,1fr) auto auto auto}
+ #tradeRows summary small{font-size:11px}
+ #tradeRows summary b{font-size:12px}
+ #capMove{margin:0 0 9px;gap:6px}
+ #moveTitle,#moveCaps,#moveChange{font-size:11.5px}
+ #simPlot{min-height:clamp(62px,8dvh,95px)}
+ .simChart{margin-bottom:5px}
+ #receiptRows,#impactRows{margin:11px 0 9px}
+ .resultLine,.effectLine{padding-block:5px}
+ #stressButtons button{height:37px}
+}
+@media(max-width:370px){
+ #moveTitle,#moveCaps,#moveChange{font-size:10.5px}
+ #simResults h2 .ic,#simTrades h2 .ic{display:none}
+ #simResults :is(.effectLine,.resultLine){gap:3px}
+ #simResults .effectLine :is(strong,b),#tradeRows .effectLine :is(strong,b){font-size:11px}
+ .simWallet .simLine b{max-width:55%}
+}
+@media(max-width:760px) and (max-height:715px){
+ #simPlot{min-height:48px}
+ #capMove{margin-bottom:4px;min-height:16px}
+ .simChart{margin-bottom:3px}
+}
+@media(max-width:760px) and (max-height:620px){
+ #simPlot{min-height:29px}
+ .simChart{margin-bottom:2px}
+ #capMove{margin-bottom:2px}
+}
+
+.chooseSale,.pastGrid,#pastSale>div,#pastCaps>div{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.chooseSale{margin:10px 0 12px}
+.chooseSale h2{margin:0}
+#pastSelect{flex:none;width:auto;max-width:100%;margin:0;font:560 13px Geist,sans-serif}
+.pastGrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(205px,1fr);gap:clamp(24px,4vw,75px);margin-block:16px}
+#pastCaps>div,#pastSale>div{font-size:13px;min-height:40px}
+#pastCaps span{color:var(--muted);min-width:82px}
+#pastCaps i{flex:1;height:9px;border-radius:4px;overflow:hidden;background:var(--ghost)}
+#pastCaps em{display:block;height:100%;background:currentColor;border-radius:4px}
+#pastCaps b,#pastCaps small,#pastSale b{font:530 13px var(--mono);text-align:right}
+#pastCaps b{min-width:60px}
+#pastCaps small{min-width:68px;color:var(--muted)}
+#pastCaps small.bad{color:var(--red)}
+#pastCaps small.good{color:var(--good)}
+#pastSale>div+div{border-top:1px solid var(--line)}
+#pastSale>div:last-child *{font-size:14px;font-weight:640}
+@media(max-width:760px){
+ .chooseSale{flex-direction:column;align-items:stretch;gap:9px}
+ .pastGrid{grid-template-columns:minmax(0,1fr);gap:12px}
+ #pastCaps>div{gap:7px;min-height:32px}
+ #pastCaps span{min-width:72px;font-size:12px}
+ #pastCaps b,#pastCaps small{font-size:11.5px;min-width:52px}
+ #pastSelect{width:100%}
+}
+.impactCost{display:flex;gap:8px;justify-content:space-between;align-items:baseline;margin-top:7px;font-size:12px;color:var(--muted)}
+.impactCost b{font:530 12.5px var(--mono);color:var(--text)}

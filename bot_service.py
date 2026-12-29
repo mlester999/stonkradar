@@ -8,7 +8,7 @@ HOME=pathlib.Path.home()
 FOLDER=(HOME/'Library'/'Application Support'/'StonkRadar' if sys.platform=='darwin' else HOME/'.local'/'share'/'stonkradar')
 ACTIONS={
     'status':(), 'stop':(), 'lock':(), 'draft':(), 'backup':(), 'refresh':(), 'archive':(),
-    'create':('password','lamports','cap','holders','allowIssuer'), 'unlock':('password',),
+    'create':('password','lamports','cap','holders','allowIssuer','maxWaitSec','minCover'), 'unlock':('password',),
     'restore':('password','file'), 'verify':('password','file'),
     'fund':('confirm','wire'), 'start':('confirm',), 'return':('confirm',), 'returnSol':('confirm',)
 }

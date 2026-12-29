@@ -17,7 +17,8 @@ class Worker{
  publicState(){
    const s=this.session?.state()
    return {exists:this.store.exists(),active:!!s?.active,phase:s?.phase||(this.store.exists()?'locked':'off'),
-     pending:!!s?.pending,busy:!!s?.busy,version:this.seq,holding:!!s?.current&&!s.current.sold,rewardPending:!!s?.current?.sold}
+     pending:!!s?.pending,busy:!!s?.busy,version:this.seq,holding:!!s?.current&&!s.current.sold,rewardPending:!!s?.current?.sold,
+     received:!!s?.current?.receipt,deadline:s?.current?.deadline||null,timedOut:!!s?.timedOut}
  }
  publish(){this.seq++;this.emit(this.publicState(),this.session?.record.position?.r.mint||'',
     this.session?.active?{cap:this.session.policy.cap,holders:this.session.policy.holders}:null)}
@@ -120,6 +121,8 @@ class Worker{
        const review=args.confirm
        check(review?.account===t.owner&&review.acceptLoss===true&&review.allowRecurring===true,
          'Review the risk of losing the entire budget and confirm recurring trades first.')
+       check(review.maxWaitSec===t.policy.maxWaitSec&&review.minCover===t.policy.minCover,
+         'Confirm the reward buffer and timed sale settings for this budget.')
       }
       if(action==='fund'){
        await t.fund(owner,args.wire)

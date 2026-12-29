@@ -1,6 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id), all=sel=>[...document.querySelectorAll(sel)], text=(id,value)=>{const el=$(id);if(el.textContent!==String(value))el.textContent=value}
 const paths={
+ flask:'M9 3h6m-5 0v6l-6 9a2 2 0 0 0 1.7 3h12.6a2 2 0 0 0 1.7-3l-6-9V3m-7 11h10',
+ next:'M5 5v14l11-7zM19 5v14',
  warning:'M10.36 4.3a1.9 1.9 0 0 1 3.28 0l8.02 14.05A1.8 1.8 0 0 1 20.1 21H3.9a1.8 1.8 0 0 1-1.56-2.65ZM12 9v5m0 3.25v.1',
  help:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9a3 3 0 0 1 6 0c0 2-3 2.2-3 4.2M12 17v-.25',
  bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
@@ -222,13 +224,20 @@ function showActivity(){
  }).join('')||loading('Listening for vault changes','Balance changes appear here from the moment the scanner starts.','pulse'))
 }
 function render(){
+ if(view==='simulation')return
  drawLists();drawDetail();window.drawGuide?.()
  if($('log').open)showLog()
 }
 let detailFrom='pots'
 function tab(){
  const hash=location.hash.slice(1)
- view=['stars','activity'].includes(hash)?hash:'radar'
+ view=['stars','activity','simulation'].includes(hash)?hash:'radar'
+ const virtual=view==='simulation'
+ document.body.classList.toggle('inSim',virtual)
+ if(virtual&&$('toast').dataset.kind==='restored')$('toast').hidden=true
+ $('board').hidden=virtual;$('simulation').hidden=!virtual
+ document.title=virtual?'Simulation · StonkRadar':'StonkRadar · Reward scanner'
+ window.srSimulator?.setActive(virtual)
  $('board').dataset.view=view
  for(let a of all('[data-tab]'))a.setAttribute('aria-current',a.dataset.tab===view?'page':'false')
  $('activityFilter').hidden=view!=='activity';text('wideTitle',view==='stars'?'Watchlist':'Activity')
@@ -296,7 +305,7 @@ function hits(){
 $('search').onclick=()=>{$('query').value='';hits();$('finder').showModal();$('query').focus()}
 $('query').oninput=hits
 $('searchForm').onsubmit=e=>{e.preventDefault();$('matches').querySelector('[data-go]')?.click()}
-document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]')&&!e.target.matches('input,select')&&e.key==='/'){e.preventDefault();$('search').click()}})
+document.addEventListener('keydown',e=>{if(view!=='simulation'&&!document.querySelector('dialog[open]')&&!e.target.matches('input,select')&&e.key==='/'){e.preventDefault();$('search').click()}})
 async function selectMint(m,fromAlert=false){
 
  try{
@@ -352,7 +361,7 @@ function openFeed(){
    const a=d.alerts[0]
    if(a&&lastAlert!==null&&a.id>lastAlert&&ts()-a.at<12){
      let batch=d.alerts.filter(x=>x.id>lastAlert&&ts()-x.at<12)
-     for(let item of batch.slice(0,3).reverse())deliver(...alertText(item),false,item)
+     if(view!=='simulation')for(let item of batch.slice(0,3).reverse())deliver(...alertText(item),false,item)
      if(!document.getElementById('log').open)$('alertDot').hidden=false
    }
    lastAlert=a?.id||0

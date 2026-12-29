@@ -15,6 +15,9 @@ test('real-money warnings keep Stop available during trades and on a lost connec
    assert.equal(warn(state).stop,true)
  }
  assert.match(warn({active:true,holding:true}).detail,/no automatic sale/)
+ assert.match(warn({active:true,holding:true,deadline:500000}).detail,/Timed exit/)
+ assert.match(warn({active:true,phase:'exiting'}).title,/Timed sale/)
+ assert.match(warn({active:false,timedOut:true}).title,/Auto off/)
  assert.match(warn({active:false,holding:true}).detail,/unsold/)
  assert.match(warn({active:false,rewardPending:true}).title,/Reward pending/)
  assert.match(warn({active:false,pending:true}).detail,/settle/)
@@ -22,6 +25,13 @@ test('real-money warnings keep Stop available during trades and on a lost connec
    assert.equal(warn({active},true).stop,true)
    assert.match(warn({active},true).title,/unknown/)
  }
+})
+test('the exit clock is only for the user-selected sale deadline',()=>{
+ assert.equal(page.exitClock(null,1000),'')
+ assert.equal(page.exitClock(121000,1000),'2:00')
+ assert.equal(page.exitClock(60010,1000),'1:00')
+ assert.equal(page.exitClock(121000,120999),'0:01')
+ assert.equal(page.exitClock(121000,122000),'Due')
 })
 test('the $25 column sorts actual net estimates by dollar value, with upper bounds and missing data last',()=>{
  const rows=[coin('large loss',-2.32,{quoted:true,confirmed:true}),coin('missing',null),

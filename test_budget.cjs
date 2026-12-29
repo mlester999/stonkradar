@@ -10,7 +10,7 @@ const sdk=require('./solana.js')
 const budget=require('./budget.cjs')
 const {Worker}=require('./worker.cjs')
 const {transport}=require('./chain.cjs')
-const accepted=account=>({account,acceptLoss:true,allowRecurring:true})
+const accepted=account=>({account,acceptLoss:true,allowRecurring:true,maxWaitSec:0,minCover:1})
 const wallet=()=>{
  const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519')
  return {id:sdk.address(Buffer.from(publicKey.export({format:'jwk'}).x,'base64url')),sign(tx){
@@ -58,9 +58,13 @@ test('budget policy isolates keys, rejects invalid amounts, weak passwords and p
  assert.throws(()=>sdk.transferSol('not a wallet',main.id,1,hash))
  assert.throws(()=>budget.validPolicy({...p,holders:0}))
  assert.throws(()=>budget.validPolicy({...p,cap:Infinity}))
+ assert.equal(budget.validPolicy(p).maxWaitSec,0)
+ assert.equal(budget.validPolicy(p).minCover,1)
+ for(const maxWaitSec of [-1,1,90,999,true,'120',null])assert.throws(()=>budget.validPolicy({...p,maxWaitSec}))
+ for(const minCover of [0,1.2,6,'1',null])assert.throws(()=>budget.validPolicy({...p,minCover}))
 })
 test('encrypted file is private, authenticated, atomic and portable only in recovery mode',async t=>{
- const m=wallet(),p=policy(m.id),password=pass()
+ const m=wallet(),p={...policy(m.id),maxWaitSec:120,minCover:2},password=pass()
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sr-test-'))
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
  const d=budget.disk(dir)
@@ -83,6 +87,7 @@ test('encrypted file is private, authenticated, atomic and portable only in reco
  assert.throws(()=>{restored.policy.owner=wallet().id})
  const backup=await budget.unlock(original.backup(),password)
  assert.deepEqual(backup.record,{recovery:true})
+ assert.deepEqual(backup.policy,p)
  await assert.rejects(budget.unlock(first,pass()))
  const c=Buffer.from(first.payload,'base64');c[0]^=1
  await assert.rejects(budget.unlock({...first,payload:c.toString('base64')},password))
@@ -169,6 +174,29 @@ test('funding and every restart require explicit loss and recurring trade acknow
  // Stopping and returning the budget remain independent of trading consent.
  await call('return',{confirm:account})
  assert.equal(chain.log[1].to,m.id)
+})
+test('a new timer or reward buffer cannot be substituted when funding or restarting',async()=>{
+ const m=wallet(),p={...policy(m.id),maxWaitSec:180,minCover:2},password=pass(),chain=localChain(m.id)
+ const worker=new Worker(store(),chain)
+ const call=(action,args={})=>worker.command({action,args,token:worker.token,owner:m.id,solUsd:50})
+ const {state:{account}}=await call('create',{...p,password})
+ const {file}=await call('backup')
+ await call('verify',{file,password})
+ const wire=m.sign(sdk.transferSol(m.id,account,p.lamports,hash))
+ const confirm={...accepted(account),maxWaitSec:180,minCover:2}
+ for(const invalid of [accepted(account),{...confirm,minCover:1},{...confirm,maxWaitSec:120},{...confirm,maxWaitSec:undefined}]){
+   await call('draft')
+   await assert.rejects(call('fund',{confirm:invalid,wire}),/timed sale/)
+   assert.equal(chain.log.length,0)
+ }
+ await call('draft')
+ await call('fund',{confirm,wire})
+ await call('stop')
+ await assert.rejects(call('start',{confirm:accepted(account)}),/timed sale/)
+ assert.equal((await call('status')).status.active,false)
+ await call('start',{confirm})
+ assert.equal((await call('status')).status.active,true)
+ await call('stop')
 })
 test('transport checks full mainnet identifier, immutable cluster, slot bounds and preflight options',async()=>{
  const calls=[]
