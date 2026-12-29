@@ -17,7 +17,7 @@ class Worker{
  publicState(){
    const s=this.session?.state()
    return {exists:this.store.exists(),active:!!s?.active,phase:s?.phase||(this.store.exists()?'locked':'off'),
-     pending:!!s?.pending,busy:!!s?.busy,version:this.seq,holding:!!s?.current}
+     pending:!!s?.pending,busy:!!s?.busy,version:this.seq,holding:!!s?.current&&!s.current.sold,rewardPending:!!s?.current?.sold}
  }
  publish(){this.seq++;this.emit(this.publicState(),this.session?.record.position?.r.mint||'',
     this.session?.active?{cap:this.session.policy.cap,holders:this.session.policy.holders}:null)}
@@ -116,11 +116,15 @@ class Worker{
       t.solUsd=solUsd;t.lastTick=Date.now()
       check(epoch===this.epoch&&!t.active,'Stop the previous session first.')
       if(action==='draft')return result({draft:await t.prepareFunding(owner)})
+      if(action==='fund'||action==='start'){
+       const review=args.confirm
+       check(review?.account===t.owner&&review.acceptLoss===true&&review.allowRecurring===true,
+         'Review the risk of losing the entire budget and confirm recurring trades first.')
+      }
       if(action==='fund'){
-       check(args.confirm===t.owner,'Confirm the budget first.')
        await t.fund(owner,args.wire)
       }else if(action==='start'){
-       check(args.confirm===t.owner&&t.record.funded,'Confirm the funded budget first.')
+       check(t.record.funded,'Confirm the funded budget first.')
        await t.resume()
       }else throw Error('Unknown budget action.')
     }

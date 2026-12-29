@@ -8,7 +8,12 @@
 <nav aria-label="Main navigation"><a data-tab="radar" href="#radar"><i data-i="radar"></i>Scanner</a><a data-tab="stars" href="#stars"><i data-i="star"></i>Watchlist<small id="pinNum" hidden></small></a><a data-tab="activity" href="#activity"><i data-i="pulse"></i>Activity</a></nav>
 <button class="search" aria-label="Find a token" id="search"><i data-i="search"></i><span>Token or mint address</span><kbd>/</kbd></button>
 <div class="tools"><button class="icon" id="theme" aria-label="Switch theme" title="Switch theme"><i data-i="sun"></i></button><button class="icon" id="alerts" aria-label="Alert history" title="Alert history"><i data-i="bell"></i><em id="alertDot" hidden></em></button><button class="primary" id="connect"><i data-i="wallet"></i><span id="connectText">Connect wallet</span></button></div></header>
-<div class="strip"><button class="row" id="status"><i class="dot"></i><b id="connection">Connecting</b><i data-i="chev"></i></button><span id="scope">Reading Solana</span><span class="div"></span><button id="nearNum"></button><span class="div"></span><button id="hitNum"></button><button id="edgeNum" title="Show only fully funded pots with a positive $25 estimate"></button><span class="grow"></span><button class="row" id="guide" aria-label="How to use"><i data-i="help"></i><span>How to use</span><b>Guide</b></button><button class="rule" id="settings"><i data-i="sliders"></i><span id="trigger">Alert at $4</span></button><button id="autoOpen" class="autoLaunch" data-bot><i data-i="bolt"></i><span>Auto trading</span><small data-bot-status>Off</small></button><button id="quickStop" class="stopNow" data-stop hidden>Stop</button></div>
+<div class="strip"><button class="row" id="status"><i class="dot"></i><b id="connection">Connecting</b><i data-i="chev"></i></button><span id="scope">Reading Solana</span><span class="div"></span><button id="nearNum"></button><span class="div"></span><button id="hitNum"></button><button id="edgeNum" title="Show only fully funded pots with a positive $25 estimate"></button><span class="grow"></span><button class="row" id="guide" aria-label="How to use"><i data-i="help"></i><span>How to use</span><b>Guide</b></button><button class="rule" id="settings"><i data-i="sliders"></i><span id="trigger">Alert at $4</span></button><button id="autoOpen" class="autoLaunch" data-bot><i data-i="bolt"></i><span>Auto trading</span><small data-bot-status>Checking</small></button></div>
+<div id="autoRiskBar" hidden>
+  <button type="button" data-bot id="autoRiskDetails"><i data-i="warning"></i><span role="status" aria-atomic="true"><strong id="autoRiskTitle"></strong><span id="autoRiskText"></span></span><i data-i="right"></i></button>
+  <button type="button" id="quickStop" class="stopNow" data-stop hidden><i data-i="pause"></i>Stop</button>
+</div>
+<div id="toastAnchor"><div id="toast" role="status" aria-live="polite" hidden><i data-i="bell"></i><div><strong id="toastTitle"></strong><div id="toastDetail"></div></div><button class="icon" id="dismiss" aria-label="Dismiss"><i data-i="x"></i></button></div></div>
 <div id="warning" role="status" hidden></div>
 <main id="board" data-view="radar" data-mobile="pots">
 <div class="mobile" aria-label="Market list"><button id="potLabel" data-column="pots" class="on">Reward radar</button><button data-column="new">New launches</button></div>
@@ -39,7 +44,7 @@
 <div class="focusTabs"><button class="on" data-detail="calc">Reward estimate</button><button data-detail="flow">Vault history</button></div>
 <div id="reward">
 <div id="verdict"></div>
-<div id="orderActions" class="orderActions"><a id="manual" class="plain" rel="noreferrer" target="_blank">Manual trade <i data-i="out"></i></a><button id="trade" class="plain" data-bot><i data-i="bolt"></i>Auto trade <span id="orderBadge" data-bot-status>Off</span></button></div>
+<div id="orderActions" class="orderActions"><a id="manual" class="plain" rel="noreferrer" target="_blank">Manual trade <i data-i="out"></i></a><button id="trade" class="plain" data-bot><i data-i="bolt"></i>Auto trade <span id="orderBadge" data-bot-status>Checking</span></button></div>
 <div class="potVis" id="potVis"></div>
 <div id="calculator">
 <div class="between"><h3>Trade estimate</h3><button class="link" id="editCosts">Edit costs <i data-i="edit"></i></button></div>
@@ -60,7 +65,7 @@
 <a data-jump="activity" href="#activity"><i data-i="pulse"></i>Activity</a>
 <button data-bot id="autoDock"><i data-i="bolt"></i><span>Auto</span></button>
 </div>
-<footer><button class="row" id="tradeStatus" data-bot title="Open auto trading"><i data-i="lock"></i><span id="tradeFoot">Auto trading off</span></button><span class="div"></span><button id="wire">Launch feed</button><span class="grow"></span><span id="freshness"></span><span class="div"></span><a href="https://stonkfun.xyz" target="_blank" rel="noreferrer">Stonk.fun <i data-i="out"></i></a></footer>
+<footer><button class="row" id="tradeStatus" data-bot title="Open auto trading"><i data-i="lock"></i><span id="tradeFoot">Checking Auto</span></button><span class="div"></span><button id="wire">Launch feed</button><span class="grow"></span><span id="freshness"></span><span class="div"></span><a href="https://stonkfun.xyz" target="_blank" rel="noreferrer">Stonk.fun <i data-i="out"></i></a></footer>
 <dialog id="finder"><div class="between"><h2>Find a token</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div>
 <form id="searchForm"><div class="input big"><i data-i="search"></i><input id="query" placeholder="Name, symbol or full mint" autocomplete="off" spellcheck="false" aria-label="Search by name, symbol or mint"></div></form><div id="matches"></div><p class="fine">Names can repeat. Check the mint before relying on a token’s details.</p></dialog>
 <dialog id="filters" aria-label="Filter reward pots"><div class="between"><h2>Filter reward pots</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div>
@@ -97,6 +102,7 @@
 <div class="between"><a target="_blank" rel="noreferrer" href="https://stonkfun.xyz/developers#fee-rewards">Fee rules <i data-i="out"></i></a><a target="_blank" rel="noreferrer" href="https://stonkfun.xyz/rewards-disclaimer">Reward conditions <i data-i="out"></i></a></div></dialog>
 <dialog id="walletModal" aria-labelledby="walletTitle"><div class="between"><h2 id="walletTitle">Connect wallet</h2><button class="icon close" aria-label="Close"><i data-i="x"></i></button></div>
 <div class="privacy"><i data-i="shield"></i><div><strong>Connecting is read-only</strong><p>We use your public Solana address to estimate balances. Connecting can’t move funds. Never enter a wallet recovery phrase or private key.</p></div></div>
+<div id="walletRisk" class="riskLine" role="status" hidden><i data-i="warning"></i><span id="walletRiskText"></span></div>
 <div id="walletStatus" role="status" hidden></div><div id="choice"><div class="between walletIntro"><h3>Choose a Solana wallet</h3><button class="link" id="refreshWallet">Refresh <i data-i="refresh"></i></button></div><div id="providers"></div></div>
 <div id="connectedPanel" hidden><div class="row walletIntro"><img id="linkedIcon" width="33" height="33" alt=""><strong id="linkedName"></strong></div>
 <button class="link copy" id="publicKey"></button>
@@ -111,9 +117,9 @@
 </dialog>
 <dialog id="botDialog" class="sheet" aria-labelledby="botTitle">
 <div class="sheetHead"><div class="sheetTitle"><i data-i="bolt"></i><h2 id="botTitle">Auto trading</h2></div><button class="icon close" type="button" aria-label="Close auto trading"><i data-i="x"></i></button></div>
+<div id="botOffline" hidden role="alert"><i data-i="warning"></i><span>Auto status unknown. Trading may continue. Reconnect to verify.</span></div>
 <div class="reader" id="botReader"><div id="botBody"></div><div id="botMessage" role="status" hidden></div></div>
-<button type="button" id="scrollReview" hidden>Scroll to confirm <i data-i="right"></i></button><div id="botControls" class="sheetFoot"></div>
+<button type="button" id="scrollReview" hidden><span id="reviewHint">Review below</span> <i data-i="right"></i></button><div id="botControls" class="sheetFoot"></div>
 </dialog>
 <div id="flashStack" aria-live="polite"></div>
-<div id="toast" role="status" aria-live="polite" hidden><i data-i="bell"></i><div><strong id="toastTitle"></strong><div id="toastDetail"></div></div><button class="icon" id="dismiss" aria-label="Dismiss"><i data-i="x"></i></button></div>
 </body></html>

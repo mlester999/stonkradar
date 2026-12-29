@@ -45,7 +45,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-reset-list]'))j
    ['radar','Find a coin','Low cap starts at $5K or less. Choose Awaiting deposit for a pot near $5. Check the mint because tickers repeat.'],
    ['target','Watch the funded amount','Yellow is in the vault. Purple is pending. A fresh deposit past $5 can precede a payout. The snapshot may already have happened.'],
    ['people','Read your share','Holders with $20 or more may qualify. Your share depends on how much they own. A small market can still be costly to exit.'],
-   ['bolt','Set a trading budget','Auto uses only the SOL you set aside. It buys one coin at a time, then waits for its own reward before selling. A missed payout can leave the coin unsold.']
+   ['warning','Auto trades real money','You can scan without a wallet. Funding Auto allows repeated $25 trades. You can lose the entire budget. Use Stop to turn it off, even if you disconnect your wallet.']
  ]
  function drawGuide(){
    if(!dialog.open)return

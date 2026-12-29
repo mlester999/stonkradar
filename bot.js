@@ -4,6 +4,7 @@
  const storage='stonkradar.control.v1'
  let token='',status={active:false,exists:false},session=null,view='',draft=null
  let busy=false,request=0,funding=0,afterConnect=false,refreshing=false,price=0,viewOwner='',lastView=''
+ let uncertain=false,checkedAt=Date.now()
  const names={delayed:'Feed delayed',watching:'Watching',holding:'Holding',checking:'Checking',selling:'Selling',confirming:'Confirming',delivering:'Sending reward',returning:'Returning funds',review:'Review transfer',locked:'Locked',empty:'Empty',off:'Off'}
  const moveNames={fund:'Funded',buy:'Bought',sell:'Sold',reward:'Reward sent','return token':'Tokens returned','return SOL':'SOL returned'}
  const account=()=>window.srWallet?.current()
@@ -14,9 +15,26 @@
  const flow=(i,title,detail)=>`<div class="guideRow"><div class="guideIcon">${icon(i)}</div><div><h3>${title}</h3><p>${detail}</p></div></div>`
  const pair=(title,val)=>`<div class="botPair"><span>${title}</span><strong>${val}</strong></div>`
  const address=(title,value)=>`<div class="botAddress"><span>${title}</span><button type="button" data-copy="${esc(value)}">${esc(value)}${icon('copy')}</button></div>`
- const caution=msg=>`<div class="riskLine">${icon('info')}<span>${msg}</span></div>`
- const explain='A $5 signal can arrive after the snapshot. Without a verified reward the coin can stay unsold. You could lose the full budget.'
- const consent=(msg)=>`<label class="consent"><input type="checkbox" id="ack"><span>${msg}</span></label>`
+ const caution=msg=>`<div class="riskLine">${icon('warning')}<span>${msg}</span></div>`
+ const danger=(title,detail)=>`<div class="moneyRisk">${icon('warning')}<div><strong>${title}</strong><p>${detail}</p></div></div>`
+ const consent=(msg,id='ack')=>`<label class="consent"><input type="checkbox" autocomplete="off" id="${id}" data-consent><span>${msg}</span></label>`
+ const runWarning='Auto keeps trading if you close the tab, disconnect your wallet or reach the 24-hour wallet timeout. Use Stop to block new orders.'
+ function tradingReview(restart=false){
+   return `<div class="riskReview" role="group" aria-label="Real trading risks">
+     ${danger('You can lose the entire budget','The $5 pot is shared. You could miss the snapshot or receive nothing. Even with a reward, a price drop or fees can turn a positive estimate into a loss.')}
+     <p><strong>No automatic stop-loss.</strong> Auto waits for a verified reward before selling. Without a payout or a buyer, the coin can stay unsold indefinitely. The 0.5% limit applies only to the final sell quote.</p>
+     <p><strong>Auto runs on this computer.</strong> ${runWarning} An order already sent can still settle.</p>
+     <div class="consentList">
+       ${consent('I understand I can lose the full budget or be left holding an unsellable coin.','acceptLoss')}
+       ${consent('I authorize '+(restart?'restarting ':'')+'repeated $25 trades from this budget without further wallet approvals.')}
+     </div>
+   </div>`
+ }
+ const canStart=()=>!uncertain&&!!$('acceptLoss')?.checked&&!!$('ack')?.checked
+ function confirmTrading(){
+   if(!canStart())throw Error('Confirm both trading risks before continuing.')
+   return {account:session.account,acceptLoss:$('acceptLoss').checked,allowRecurring:$('ack').checked}
+ }
  const fileInput=`<label>Encrypted backup<input type="file" id="backupFile" accept=".json,application/json"></label>`
  const password=(newPass=false)=>`<label>${newPass?'New budget password':'Budget password'}<input id="botPass" type="password" minlength="12" maxlength="160" required autocomplete="${newPass?'new-password':'off'}" placeholder="${newPass?'12+ characters':'Unlock on this device'}"></label>`
  const top=(tag,value,note)=>`<div class="botHero"><div class="eyebrow">${tag}</div><div class="botValue">${value}</div><p>${note}</p></div>`
@@ -45,29 +63,63 @@
    setDisabled()
    requestAnimationFrame(checkScroll)
  }
+ const missing=()=>panel.querySelector('[data-consent]:not(:checked)')
  function checkScroll(){
-   const ack=$('ack')
-   $('scrollReview').hidden=!dialog.open||!ack||ack.checked||ack.getBoundingClientRect().bottom<=reader.getBoundingClientRect().bottom
+   const ack=missing(),hint=$('scrollReview')
+   if(!dialog.open||!ack){hint.hidden=true;return}
+   const box=ack.getBoundingClientRect(),port=reader.getBoundingClientRect()
+   hint.hidden=box.bottom<=port.bottom&&box.top>=port.top
+   hint.classList.toggle('above',box.top<port.top)
+   text('reviewHint',$('acceptLoss')?'Review risks · '+(2-panel.querySelectorAll('[data-consent]:not(:checked)').length)+' of 2 confirmed':'Review confirmation')
  }
  reader.addEventListener('scroll',checkScroll,{passive:true})
  window.addEventListener('resize',checkScroll)
- $('scrollReview').onclick=()=>{reader.scrollTop=reader.scrollHeight;$('ack')?.focus({preventScroll:true});checkScroll()}
+ $('scrollReview').onclick=()=>{
+   const ack=missing()
+   if(!ack)return
+   const review=panel.querySelector('.riskReview')
+   const target=review&&review.getBoundingClientRect().top>reader.getBoundingClientRect().bottom?review:ack.parentElement
+   target.scrollIntoView({block:'start'})
+   ack.focus({preventScroll:true});checkScroll()
+ }
  function setDisabled(){
+   for(const n of panel.querySelectorAll('[data-consent]'))n.disabled=busy
    for(const b of dialog.querySelectorAll('[data-action]')){
      const a=b.dataset.action
-     b.disabled=a!=='stop'&&(busy||(['approve','return','returnSol','resume'].includes(a)&&!$('ack')?.checked))
+     b.disabled=a!=='stop'&&(busy||(['approve','resume'].includes(a)&&!canStart())||(['return','returnSol'].includes(a)&&!$('ack')?.checked))
    }
  }
- function updateBar(s){
+ function updateBar(s,unknown=false){
    if(!s)return
+   if(!unknown)checkedAt=Date.now()
+   if(uncertain!==unknown){
+     uncertain=unknown
+     $('botOffline').hidden=!unknown
+     if(unknown&&['review','resume'].includes(view)){
+       for(const n of panel.querySelectorAll('[data-consent]'))n.checked=false
+       checkScroll()
+     }
+     setDisabled()
+   }
    const on=!!s.active
    status={...status,...s}
-   const name=on?(names[s.phase]||'On'):s.pending?'Check':s.phase==='locked'?'Locked':s.phase==='empty'?'Empty':'Off'
-   document.body.classList.toggle('isRunning',on)
-   for(const n of all('[data-bot-status]'))n.textContent=name
-   $('quickStop').hidden=!on&&!s.busy
-   $('autoDock').querySelector('span').textContent=on?'Auto on':s.pending?'Check':'Auto'
+   const name=unknown?'Unknown':on?(names[s.phase]||'On'):s.pending?'Check':s.phase==='locked'?'Locked':s.phase==='empty'?'Empty':'Off'
+   const note=autoNotice(s,unknown)
+   if((on||unknown)&&$('toast').dataset.kind==='stopped')$('toast').hidden=true
+   document.body.classList.toggle('isRunning',on&&!unknown)
+   for(const n of all('[data-bot-status]'))if(n.textContent!==name)n.textContent=name
+   $('autoRiskBar').hidden=!note
+   $('quickStop').hidden=!note?.stop
+   if(note){text('autoRiskTitle',note.title);text('autoRiskText',note.detail)}
+   $('walletRisk').hidden=!on&&!unknown&&!s.pending
+   text('walletRiskText',unknown?'Auto status is unknown. Disconnecting won’t stop trading.':on?'Real trading is on. Disconnecting or switching wallets leaves Auto running. Use Stop on the scanner.':'A submitted transaction can still settle after you disconnect.')
+   const dock=$('autoDock').querySelector('span'),caption=unknown?'Check':on?'Auto on':s.pending?'Check':'Auto'
+   if(dock.textContent!==caption)dock.textContent=caption
    text('tradeFoot','Auto trading · '+name)
+ }
+ function lostFeed(){updateBar(status,true)}
+ function checkContact(){
+   if(!uncertain&&Date.now()-checkedAt>10000)lostFeed()
  }
  async function call(action,body={}){
    const id=++request
@@ -84,12 +136,13 @@
  function intro(){
   const w=account()
   render('intro','Auto trading',
-   top('Separate trading budget',`$25 <small>per buy</small>`,'Approve one SOL transfer. The bot can lose that budget. Your other holdings stay in your main wallet.')+
+   danger('You can lose the entire budget','Auto trades real SOL without further wallet prompts. It’s experimental and hasn’t been independently audited.')+
+   top('Separate SOL budget',`$25 <small>per buy</small>`,'One transfer funds repeated trades. Auto can use the entire budget. Your other holdings stay in your main wallet.')+
    `<div class="guideRows">
-   ${flow('target','Buy when the pot reaches $5','A new deposit must bring the vault to $5 or more. The bot buys only if the estimated reward beats the cost of buying and selling.')}
-   ${flow('paid','Sell after a verified reward','The bot sells what it bought, sends the reward to your main wallet and reuses the SOL. If the reward is the same coin, it pauses.')}
-   ${flow('pause','Stop whenever you want','Keep this computer awake and the local server running. Closing the tab or disconnecting your wallet leaves the bot on.')}
-   </div>`+caution(explain)+(status.available===false?caution('Auto trading needs Node.js 22 or newer on this computer.'):''),
+   ${flow('target','The $5 pot is shared','A fresh deposit must cross $5 and your estimated share must cover costs. The snapshot may already be over.')}
+   ${flow('paid','Auto sells only after a reward','Without a verified payout, the coin can stay unsold. After a sale, Auto sends you the reward and reuses the SOL.')}
+   ${flow('pause','Use Stop to turn Auto off','Keep this computer awake, online and running StonkRadar. Closing the tab or disconnecting your wallet leaves Auto on.')}
+   </div>`+(status.available===false?caution('Auto trading needs Node.js 22 or newer on this computer.'):''),
    label('restore','Restore backup')+(w?primary('setup','Set budget'):primary('connect','Connect wallet','wallet')))
  }
  function setup(){
@@ -101,11 +154,12 @@
    render('setup','Set your budget',
     `<div class="stepLabel"><span>1 of 3</span> Choose your limits</div>
     <div class="budgetFields">
-      <label>Total to set aside in USD<div class="amountShell"><span>$</span><input id="budgetUsd" type="number" min="25" max="1000000" step=".01" inputmode="decimal" placeholder="Enter amount" required></div></label>
+      <label>Total to set aside in USD<div class="amountShell"><span>$</span><input id="budgetUsd" type="number" min="25" max="1000000" step=".01" inputmode="decimal" placeholder="Enter amount" aria-describedby="budgetHelp budgetRisk" required></div></label>
       <div class="budgetHelp" id="budgetHelp"></div>
+      ${caution('<strong id="budgetRisk">Your whole budget is at risk.</strong> Auto can repeat $25 trades across any coin within your limits. Each trade can lose money. No automatic top-ups.')}
       <div class="budgetLimits"><label>Max market cap ($)<input id="capLimit" type="number" inputmode="numeric" min="1" max="1000000000" value="${esc(filters?.maxCap||5000)}" required></label>
       <label>Max eligible holders<input id="holderLimit" type="number" min="1" max="10000000" inputmode="numeric" placeholder="Any" value="${esc(filters?.maxHolders||'')}"></label></div>
-      <p>Scan all eligible coins. A smaller market can be harder to sell. The bot only holds one position at a time.</p>
+      <p>Auto holds one coin at a time. Small markets can have too few buyers to sell your position.</p>
       <details class="issuerOption"><summary>Reward token rules</summary>
       <label class="consent"><input type="checkbox" id="allowIssuer"><span>Include reward tokens whose issuer can freeze transfers. A freeze can prevent selling or returning funds. Off by default.</span></label></details>
       <div class="ruleTitle">${icon('lock')} Protect your budget</div>
@@ -121,6 +175,7 @@
   const n=Number($('budgetUsd').value)
   const current=priceNow()
   if(current)price=current
+  text('budgetRisk',n>0&&n<=1000000?'You could lose all '+usd(n)+'.':'Your whole budget is at risk.')
   text('budgetHelp',!price?'Waiting for a current SOL price…':(n>0?sol(Math.floor(n*1e9/price))+' · ':'')+'Minimum '+usd(Math.ceil((25+.020001*price)*100)/100)+' including a 0.02 SOL fee reserve.')
  }
  function backup(){
@@ -129,35 +184,37 @@
      top('Trading account',`<span class="botKey">${short(session.account)}</span>`,'The encrypted file and your budget password let you return your funds if this computer stops working.')+
      `<div class="budgetFields">
      ${label('download','Download encrypted backup','plain','lock')}
-     <p>Keep the file and password in separate safe places. Losing both copies or forgetting the password can make your funds inaccessible.</p>
+     ${caution('Keep the backup and password separate. If you forget the password or lose both file copies, you could permanently lose access to the funds.')}
      <div class="ruleTitle">${icon('check')} Verify the saved file</div><p>Select the file you just saved. StonkRadar checks it locally before enabling the transfer.</p>
      ${fileInput}${password()}</div>`,
      label('manage','Later')+primary('verify','Verify backup'))
  }
  function unlock(restoring=false){
    render(restoring?'restore':'unlock',restoring?'Restore a backup':'Unlock budget',
-     (status.active?top('Auto trading is on',names[status.phase]||'Active','Stop now, or unlock to see details and manage the budget.'):'')+
+     (status.active?danger('Real trading is on','The budget can trade while this screen is locked. You can stop now without the password.'):status.pending?caution('A submitted transaction can still settle. Unlock to check it.'):status.holding?caution('Auto is off. Check your unsold coin before restarting.'):'')+
      `<div class="budgetFields"><p>${restoring?'Use a StonkRadar backup to return assets to the original main wallet. A restored copy can’t place new trades.':'Your budget is encrypted on this computer. Unlocking gives this tab access to its controls.'}</p>
      ${restoring?fileInput:''}${password()}<p>${info}</p></div>`,
      (status.active?label('stop','Stop now','stopNow'):label(restoring?'home':'close','Back'))+primary(restoring?'import':'unlock',restoring?'Restore':'Unlock'))
  }
- function review(){
-   const s=session,p=s.policy,w=account()
+ function review(previousFee=null){
+   const s=session,p=s.policy,w=account(),rate=priceNow()
    if(!w||w.owner!==p.owner)throw Error('Connect the original main wallet before approving the transfer.')
    render('review','Review and start',
      `<div class="stepLabel"><span>3 of 3</span> One wallet approval</div>`+
-     top('Exact transfer',sol(p.lamports),`About ${usd(p.lamports/1e9*priceNow())}. Your wallet also pays ${sol(draft.fee)} in network fees.`)+
+     top('Real SOL transfer · Starts Auto',sol(p.lamports),`${rate?'About '+usd(p.lamports/1e9*rate)+'. ':''}Your wallet also pays ${sol(draft.fee)} in network fees.`)+
+     (previousFee!==null?danger('Network fee changed','The fee changed from '+sol(previousFee)+' to '+sol(draft.fee)+'. Check the transfer and confirm both risks again.'):'')+
+     caution('Approve only the exact SOL amount and destination below. Reject any other request. After confirmation, Auto can trade without asking again.')+
      address('From · your main wallet',p.owner)+address('To · separate trading account',s.account)+limits(p)+
-     `<p>The bot reuses this balance. No automatic top-ups. Rewards and returns go only to your wallet above. The sell uses a fresh quote with 0.5% slippage tolerance. The price can fall before that quote.</p>`+
-     caution(explain)+consent('I authorize recurring real trades using only this budget. Closing the tab or disconnecting does not stop trading.'),
-     label('cancel','Back')+primary('approve','Approve & start','wallet'))
+     `<p>Auto can trade any coin within these limits. No automatic top-ups. Rewards and returns go to your main wallet above.</p>`+
+     tradingReview(),
+     label('cancel','Back')+primary('approve','Fund & start Auto','wallet'))
  }
  function resume(){
    render('resume','Restart auto trading',
-    top('Trading account',sol(session.amount),'Only the funds already in this budget are available. No new wallet transfer.')+
-    limits(session.policy)+(session.current?caution('The existing position will be monitored before any new buy.'):'')+
-    caution(explain)+consent('Resume real trading with these limits until I stop it or a check fails.'),
-    label('manage','Back')+primary('resume','Restart','play'))
+    top('Real trades · Remaining SOL',sol(session.amount),'Restart takes effect immediately. There is no new wallet prompt or top-up.')+
+    (session.current?caution('Auto will resume work on '+esc(session.current.symbol)+' before any new buy.'):'')+
+    limits(session.policy)+address('Fixed reward and return wallet',session.policy.owner)+tradingReview(true),
+    label('manage','Back')+primary('resume','Restart Auto','play'))
  }
  function returnPanel(){
    render('return','Return budget',
@@ -186,7 +243,12 @@
    const desc=s.pending?'Waiting for confirmation. No repeat transaction will be sent.':s.note
    const acct=s.current
    const amount=Number.isSafeInteger(s.amount)?sol(s.amount):s.funded||s.recovery?'Check balance':sol(p.lamports)
-   let body=top(`<span class="${active?'good':''}">${esc(name)}</span> · ${s.amount!=null?'Last SOL balance':s.funded||s.recovery?'Budget':'Planned transfer'}`,amount,esc(value+desc))
+   let exposure=''
+   if(active)exposure=danger('Real trading is on',acct&&!acct.sold&&!acct.receipt?
+     'No verified reward means no automatic sale. The coin can lose all its value while you wait. Stop leaves it in the account.':runWarning)
+   else if(s.pending)exposure=caution('A transfer is pending. It can still settle even with Auto off. Check its status before trying again.')
+   else if(acct)exposure=caution(acct.sold?'Auto is off. Check your reward before restarting.':'Auto is off. The coin can still lose value. Return funds sends unsold coins back as tokens.')
+   let body=exposure+top(`<span class="${active?'good':''}">${esc(name)}</span> · ${s.amount!=null?'Last SOL balance':s.funded||s.recovery?'Budget':'Planned transfer'}`,amount,esc(value+desc))
    if(active&&!acct&&s.watch)body+=`<div class="botWatch" aria-label="Live market checks">
     <span><strong>${s.watch.markets}</strong>Fresh vaults</span>
     <span><strong>${s.watch.near}</strong>Near $5 in limits</span>
@@ -200,7 +262,7 @@
    if(s.log?.length){
      body+=`<div class="ruleTitle">${icon('pulse')} Recent transactions</div><div class="botPairs">${s.log.slice(0,6).map(x=>`<div class="botPair"><span>${esc(x.failed?'Failed · '+x.kind:moveNames[x.kind]||x.kind)}${x.symbol?' · '+esc(x.symbol):''}${!x.failed&&x.units?' <small>'+qty(x.units)+' '+esc(x.token)+(finite(x.value)?' ≈ '+dollars(x.value):'')+'</small>':''}</span>${tx(x.signature,short(x.signature))}</div>`).join('')}</div>`
    }
-   if(active)body+=caution('Closing this tab, refreshing or disconnecting your main wallet leaves trading on. Stop prevents new submissions. Pending transactions can still confirm.')
+   if(active)body+=caution('Stop leaves open coins in the trading account. Submitted transactions may still settle. Use Return funds after stopping to move balances back.')
    else if(s.recovery&&s.phase!=='empty')body+=caution('This account can only return funds. Any unsold coins will be sent as tokens.')
    else if(!s.funded&&!s.used)body+=`<p>${s.backed?'Backup verified. Review the one-time transfer in the original wallet to fund this account.':'Save and verify your backup before funding this account.'}</p>`
    if(!awaiting)body+=`<div class="botLinks">${sub('download','Save backup')+(!active?sub('lock','Lock'):'')+(!active&&!s.funded&&!s.used&&!s.recovery?sub('discard','Discard empty budget'):'')}</div>`
@@ -244,25 +306,41 @@
    return loader
  }
  async function approve(){
-   const s=session,w=account(),d=draft
-   if(!s||!d||!w||w.owner!==s.policy.owner||!$('ack')?.checked)throw Error('Check the connected wallet and review the budget first.')
+   const s=session,w=account()
+   let d=draft
+   if(!s||!d||!w||w.owner!==s.policy.owner||!canStart())throw Error('Check the connected wallet and review both risks first.')
+   const confirm=confirmTrading()
    const id=++funding
-   const current=()=>id===funding&&dialog.open&&view==='review'&&account()?.owner===s.policy.owner
+   const current=()=>id===funding&&dialog.open&&view==='review'&&account()?.owner===s.policy.owner&&canStart()
    const sdk=await engine()
+   if(!current())return
+   // The user can take time to read the warnings without signing an old blockhash.
+   if(Date.now()-d.at>30000){
+     banner('Updating the network fee before wallet approval…')
+     const r=await call('draft')
+     if(!current()){await call('stop');return}
+     if(session.account!==s.account||session.policy.lamports!==s.policy.lamports||session.policy.owner!==s.policy.owner){
+       cancelFunding()
+       throw Error('The trading account changed. Review your budget again.')
+     }
+     draft={...r.draft,at:Date.now()}
+     if(draft.fee!==d.fee){review(d.fee);return}
+     d=draft
+   }
    // Build a plain System Program transfer here, independently from the worker.
    // A server-provided serialized transaction is never forwarded to the wallet.
    const t=sdk.transferSol(w.owner,s.account,s.policy.lamports,d.blockhash)
    const req=sdk.signingRequest({owner:w.owner,mode:'buy',buy:t})
    if(!current())return
-   banner('Review the SOL amount and the trading address in your wallet.')
+   banner('Check '+sol(s.policy.lamports)+' to '+short(s.account)+' in your wallet. Reject any other amount or destination.')
    let signed
    try{signed=await window.srWallet.signOnly(w.owner,req.copies,current)}
    catch{throw Error('Approval was cancelled or unavailable. No transfer was submitted.')}
    if(!current())return
    const bytes=req.check(signed).buy
    draft=null
-   render('sending','Confirming transfer',top('Waiting for Solana',sol(s.policy.lamports),'The budget starts only after this transfer confirms.'),label('stop','Stop trading','stopNow'))
-   await call('fund',{confirm:s.account,wire:sdk.encoded(bytes)})
+   render('sending','Confirming transfer',top('Waiting for Solana',sol(s.policy.lamports),'Auto starts after confirmation.')+caution('Stop blocks future orders. The funding transfer can still settle.'),label('stop','Stop trading','stopNow'))
+   await call('fund',{confirm,wire:sdk.encoded(bytes)})
    manage()
  }
  async function action(which){
@@ -315,7 +393,7 @@
     case 'draft':{
      const r=await call('draft')
      if(!dialog.open||account()?.owner!==session.policy.owner){await call('stop');if(dialog.open)manage();return}
-     draft=r.draft;review();return
+     draft={...r.draft,at:Date.now()};review();return
     }
     case 'approve':return approve()
     case 'cancel':funding++;draft=null;await call('stop');manage();return
@@ -324,11 +402,13 @@
     case 'returnPanel':await call('refresh');return returnPanel()
     case 'restartPanel':await call('refresh');return resume()
     case 'solPanel':return solPanel()
-    case 'resume':case 'return':case 'returnSol':
+    case 'resume':case 'return':case 'returnSol':{
       if(!$('ack')?.checked)return
+      const confirm=which==='resume'?confirmTrading():session.account
       render('sending',which!=='resume'?'Returning funds':'Restarting',top('Checking Solana',which!=='resume'?'Returning budget':'Checking funds','Keep the local server running. Previously sent transactions can still confirm.'),label('stop','Stop now','stopNow'))
-      await call(which==='resume'?'start':which,{confirm:session.account})
+      await call(which==='resume'?'start':which,{confirm})
       manage();return
+    }
     case 'lock':await call('lock');home();return
     case 'discard':
      render('discard','Close this budget?',`<p>Close this unused budget. An encrypted copy stays on this computer. No SOL will move.</p>`,label('manage','Back')+primary('archive','Close budget'))
@@ -341,10 +421,12 @@
    try{
     await call('stop')
     if(dialog.open)home()
-    toast('Auto trading stopped','Already submitted transactions can still confirm.')
-   }catch(e){
-    if(dialog.open)banner('Stop not confirmed. '+e.message,true)
-    else toast('Stop not confirmed',e.message,10)
+    else toast('Auto trading stopped','Submitted transactions can still settle. The remaining funds stay in the trading account.',8,'stopped')
+   }catch{
+    lostFeed()
+    const message='Trading may still be running. Reconnect to StonkRadar, check Auto and try Stop again.'
+    if(dialog.open)banner('Stop not confirmed. '+message,true)
+    else toast('Stop not confirmed',message,10)
    }
  }
  async function perform(id){
@@ -371,7 +453,12 @@
    if(dialog.open)return
    dialog.showModal()
    render('loading','Auto trading','<p>Reading local budget…</p>',label('close','Close'))
-   try{await call('status');if(dialog.open)home()}catch(e){if(dialog.open){home();banner(e.message,true)}}
+   try{await call('status');if(dialog.open)home()}catch(e){
+     lostFeed()
+     if(dialog.open)render('unavailable','Check auto trading',
+       '<p>Keep StonkRadar running on this computer. Reconnect to check your budget. If you need to stop trading, choose Stop now and verify the result.</p>',
+       label('close','Close')+label('stop','Stop now','stopNow'))
+   }
  }
  function cancelFunding(){
    funding++
@@ -380,7 +467,7 @@
    if(dialog.open)manage()
  }
  async function sync(){
-   if(refreshing||busy||!dialog.open||!['manage','unlock','intro'].includes(view))return
+   if(refreshing||busy||!dialog.open||!['manage','unlock','intro','unavailable'].includes(view))return
    refreshing=true
    try{
      await call('status')
@@ -388,7 +475,8 @@
      const key=JSON.stringify([{...session,watch:session?.watch?{...session.watch,at:0}:null},status,account()?.owner])
      if(lastView===key)return
      lastView=key
-     if(view==='manage')manage(true)
+     if(view==='unavailable')home()
+     else if(view==='manage')manage(true)
      else if(view==='intro'&&status.exists)home()
      else if(view==='unlock'&&!status.exists)home()
    }catch(e){if(dialog.open&&view==='manage')banner(e.message,true)}
@@ -405,7 +493,7 @@
    }else if(view==='setup'&&dialog.open&&!price)amountPreview()
    if(changed&&dialog.open)sync()
  }
- dialog.addEventListener('input',e=>{if(e.target.id==='budgetUsd')amountPreview();if(e.target.id==='ack'){setDisabled();checkScroll()}})
+ dialog.addEventListener('input',e=>{if(e.target.id==='budgetUsd')amountPreview();if(e.target.matches('[data-consent]')){setDisabled();checkScroll()}})
  dialog.addEventListener('click',e=>{
     const b=e.target.closest('[data-action]')
     if(e.isTrusted&&b&&!b.disabled)perform(b.dataset.action)
@@ -417,7 +505,8 @@
  })
  for(const b of all('[data-bot]'))b.onclick=open
  $('quickStop').onclick=e=>{if(e.isTrusted)stopNow()}
- window.botPanel=Object.freeze({tick,cancelFunding})
- setInterval(sync,2200)
+ window.botPanel=Object.freeze({tick,cancelFunding,lostFeed})
+ document.addEventListener('visibilitychange',checkContact)
+ setInterval(()=>{checkContact();sync()},2200)
  tick(data.bot)
 })()

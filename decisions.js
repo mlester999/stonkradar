@@ -1,4 +1,23 @@
 'use strict'
+// Keep the trading warning separate from market notices. A delayed browser
+// feed says nothing about whether the local worker is still trading.
+function autoNotice(s,unknown=false){
+ const notice=(title,detail,stop=false)=>({title,detail,stop})
+ if(unknown)return notice('Auto status unknown','Trading may still be running. Reconnect to verify.',true)
+ if(s.active){
+   if(s.pending)return notice('Auto on · Transaction sent','Stop blocks new orders. This one can still settle.',true)
+   if(s.phase==='delayed')return notice('Auto on · Checks delayed','Trading can resume without approval.',true)
+   if(s.phase==='selling')return notice('Auto on · Selling','The exit price can change. A loss is possible.',true)
+   if(s.phase==='delivering'||s.rewardPending)return notice('Auto on · Sending reward','The remaining SOL can fund another buy.',true)
+   if(s.holding)return notice('Auto on · Coin held','No verified reward means no automatic sale.',true)
+   return notice('Real trading on','Repeated $25 buys can use up the budget.',true)
+ }
+ if(s.pending)return notice('Transaction pending','It could still settle. Check Auto before retrying.',s.busy)
+ if(s.phase==='returning'&&s.busy)return notice('Returning real funds','Sent transfers can still settle after Stop.',true)
+ if(s.rewardPending)return notice('Auto off · Reward pending','Check the trading account for your reward.')
+ if(s.holding)return notice('Auto off · Check holdings','Stop leaves the coin unsold. Review your budget.')
+ return null
+}
 function validAges(s){
  return !!s&&finite(s.scanAt)&&Math.abs(ts()-s.scanAt)<55&&
    (!(s.quoted||s.calc?.quoted)||finite(s.quoteAt)&&Math.abs(ts()-s.quoteAt)<42)

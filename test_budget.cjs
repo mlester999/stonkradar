@@ -10,6 +10,7 @@ const sdk=require('./solana.js')
 const budget=require('./budget.cjs')
 const {Worker}=require('./worker.cjs')
 const {transport}=require('./chain.cjs')
+const accepted=account=>({account,acceptLoss:true,allowRecurring:true})
 const wallet=()=>{
  const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519')
  return {id:sdk.address(Buffer.from(publicKey.export({format:'jwk'}).x,'base64url')),sign(tx){
@@ -107,7 +108,7 @@ test('one fixed approved SOL transfer, no changed recipient, no repeated funding
  await call('verify',{file,password})
  await assert.rejects(call('draft',{},worker.token,wallet().id))
  const wire=(to=s.account,n=p.lamports)=>m.sign(sdk.transferSol(m.id,to,n,hash))
- const approve=wire=>call('fund',{wire,confirm:s.account})
+ const approve=wire=>call('fund',{wire,confirm:accepted(s.account)})
  await call('draft');await assert.rejects(approve(wire(wallet().id)))
  await call('draft');await assert.rejects(approve(wire(s.account,p.lamports+1)))
  await call('draft');chain.advance(150);await assert.rejects(approve(wire()),/expired/)
@@ -122,8 +123,8 @@ test('one fixed approved SOL transfer, no changed recipient, no repeated funding
  assert((await call('status')).status.active)
  await call('stop',{},'')
  await assert.rejects(call('draft'))
- await assert.rejects(call('start',{confirm:s.account},''))
- await call('start',{confirm:s.account})
+ await assert.rejects(call('start',{confirm:accepted(s.account)},''))
+ await call('start',{confirm:accepted(s.account)})
  assert.equal(chain.log.length,1)
  await call('stop')
  await call('lock')
@@ -135,12 +136,39 @@ test('one fixed approved SOL transfer, no changed recipient, no repeated funding
  await call('return',{confirm:s.account})
  assert.deepEqual(chain.log[1],{from:s.account,to:m.id,n:p.lamports-5000})
  assert.equal((await call('status')).state.amount,0)
- await assert.rejects(call('start',{confirm:s.account}))
+ await assert.rejects(call('start',{confirm:accepted(s.account)}))
  await call('archive')
  assert(!d.exists())
  await call('restore',{file,password})
- await assert.rejects(call('start',{confirm:s.account}))
+ await assert.rejects(call('start',{confirm:accepted(s.account)}))
  await assert.rejects(call('draft'))
+})
+test('funding and every restart require explicit loss and recurring trade acknowledgements for this budget',async()=>{
+ const m=wallet(),p=policy(m.id),password=pass(),chain=localChain(m.id)
+ const worker=new Worker(store(),chain)
+ const call=(action,args={})=>worker.command({action,args,token:worker.token,owner:m.id,solUsd:50})
+ const {state:{account}}=await call('create',{...p,password})
+ const {file}=await call('backup')
+ await call('verify',{file,password})
+ const wire=m.sign(sdk.transferSol(m.id,account,p.lamports,hash))
+ const invalid=[account,null,{},accepted(m.id),{account,allowRecurring:true},{account,acceptLoss:true},
+                {...accepted(account),acceptLoss:'true'},{...accepted(account),allowRecurring:1}]
+ for(const confirm of invalid){
+   await call('draft')
+   await assert.rejects(call('fund',{confirm,wire}),/confirm recurring/)
+   assert.equal(chain.log.length,0)
+ }
+ await call('draft')
+ await call('fund',{confirm:accepted(account),wire})
+ await call('stop')
+ for(const confirm of invalid){
+   await assert.rejects(call('start',{confirm}),/confirm recurring/)
+   assert.equal((await call('status')).status.active,false)
+ }
+ assert.equal(chain.log.length,1)
+ // Stopping and returning the budget remain independent of trading consent.
+ await call('return',{confirm:account})
+ assert.equal(chain.log[1].to,m.id)
 })
 test('transport checks full mainnet identifier, immutable cluster, slot bounds and preflight options',async()=>{
  const calls=[]
@@ -171,7 +199,7 @@ test('a blocked token cannot prevent an explicit SOL-only return to the fixed or
  await call('verify',{file,password})
  await call('draft')
  const wire=m.sign(sdk.transferSol(m.id,s.account,p.lamports,hash))
- await call('fund',{confirm:s.account,wire})
+ await call('fund',{confirm:accepted(s.account),wire})
  await call('stop')
  chain.tokens=async()=>{throw Error('Frozen token')}
  await assert.rejects(call('return',{confirm:s.account}),/Frozen token/)

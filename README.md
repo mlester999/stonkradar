@@ -18,6 +18,12 @@ python3 -B serve.py --open
 
 Open [StonkRadar on this computer](http://127.0.0.1:8788/). Wallet extensions work in a browser where you installed them. The layout adapts to phone and tablet sizes. The server listens on this computer only. It does not publish a website to the network.
 
+### Can I deploy this to Vercel?
+
+This version runs on your own computer. The Python scanner and Node.js trading process need to stay running, and the encrypted budget and transaction records need persistent storage. A direct Vercel deployment would lack those requirements. Standard Vercel Functions have [execution time limits](https://vercel.com/docs/functions/limitations) and [temporary local storage](https://vercel.com/docs/functions/runtimes).
+
+For a hosted version, the dashboard could run on Vercel with a separate always-on service for market data. Remote trading would need authenticated access, private key storage and a durable transaction record. Keep this version’s local controls private. Never upload your budget, backup or password to a deployment.
+
 ## Your first look
 
 1. Open **How to use** or the **Guide** button. It explains the currently selected market. You can browse without connecting a wallet.
@@ -35,7 +41,7 @@ A low market cap does not guarantee a large share. The estimate weighs balances,
 1. Choose **Auto trading** or **Auto** and connect your main Solana wallet. Connection shares your public address. It cannot move funds. The app supports detected Phantom, Backpack, OKX and other compatible Wallet Standard providers. Funding requires Solana v0 transaction signing.
 2. Enter your total budget. The app converts it to an exact amount of SOL. It requires at least $25 in SOL plus 0.02 SOL for account deposits and network fees. Your main wallet also pays the network fee on the single funding transfer. Review the market cap and optional holder limits. Auto scans supported markets across the list. It is independent of the currently selected coin.
 3. Create a **new budget password**. Never enter a seed phrase, private key or wallet password. Download the encrypted backup, then select that file and verify it with your new password. Keep the file and password separately. The password cannot be reset.
-4. Check the SOL amount, the trading address, the original return address and all limits. Read the consent text. **Approve & start** asks your main wallet for one ordinary SOL transfer. Reject any unexpected amount, address or permission.
+4. Check the SOL amount, the trading address, the original return address and all limits. Confirm that you understand the risk of losing the full budget and that you authorize recurring trades. **Fund & start Auto** asks your main wallet for one SOL transfer. Reject any unexpected amount, address or permission. Restarting later requires both confirmations again.
 5. Look for **Watching** after Solana confirms funding. No more main-wallet approvals are needed for trades from that budget. The bot never tops itself up from the main wallet. Proceeds are reusable, so total turnover over time may exceed the initial deposit.
 
 A transaction’s blockhash expires. The budget has no 55-second trading timer. Each swap is built with a recent blockhash at the time of the decision. [Solana confirmation and expiry](https://solana.com/developers/docs/core/transactions/confirmation)
@@ -49,6 +55,8 @@ A transaction’s blockhash expires. The budget has no 55-second trading timer. 
 - **Stop** prevents new submissions. Transactions already sent can still settle. You can stop from the scanner even after disconnecting the main wallet. **Restart** rechecks the existing budget. A server restart never turns trading back on by itself.
 
 Keep the local server running, the computer awake and the network connected. Closing or refreshing the tab does not stop a funded bot. Your main wallet connection can be restored silently on refresh when the provider allows it. It signs out after 24 hours without user input. This is separate from Auto.
+
+**Watch the warning above the scanner.** It shows when real trading is on, when the bot holds a coin and when a transfer is pending. Select the warning to review your budget or use **Stop** immediately. If it says **Auto status unknown**, assume trades may still be running. Reconnect and verify the status before taking any further action. Stop leaves coins in the trading account. There is no automatic stop-loss.
 
 ## Return or recover funds
 

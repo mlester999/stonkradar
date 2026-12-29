@@ -6,6 +6,23 @@ const assert=require('node:assert/strict')
 const page={ts:()=>400,finite:Number.isFinite,fresh:r=>r.live!==false}
 vm.runInNewContext(fs.readFileSync(__dirname+'/decisions.js','utf8'),page)
 const coin=(name,net,flags={})=>({name,created:0,pot:5,rank:{net,scanAt:398,quoteAt:399,...flags}})
+test('real-money warnings keep Stop available during trades and on a lost connection',()=>{
+ const warn=page.autoNotice
+ assert.equal(warn({active:false}),null)
+ for(const state of [{active:true},{active:true,holding:true},{active:true,phase:'delayed'},
+   {active:true,pending:true},{active:true,phase:'selling'},{active:true,phase:'delivering'},
+   {phase:'returning',busy:true}]){
+   assert.equal(warn(state).stop,true)
+ }
+ assert.match(warn({active:true,holding:true}).detail,/no automatic sale/)
+ assert.match(warn({active:false,holding:true}).detail,/unsold/)
+ assert.match(warn({active:false,rewardPending:true}).title,/Reward pending/)
+ assert.match(warn({active:false,pending:true}).detail,/settle/)
+ for(const active of [false,true]){
+   assert.equal(warn({active},true).stop,true)
+   assert.match(warn({active},true).title,/unknown/)
+ }
+})
 test('the $25 column sorts actual net estimates by dollar value, with upper bounds and missing data last',()=>{
  const rows=[coin('large loss',-2.32,{quoted:true,confirmed:true}),coin('missing',null),
   coin('bound',-.05),coin('pool',-.8,{modeled:true}),coin('stale',10,{quoted:true,quoteAt:352}),

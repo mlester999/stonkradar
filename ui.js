@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), all=sel=>[...document.querySelectorAll(sel)], text=(id,value)=>{const el=$(id);if(el.textContent!==String(value))el.textContent=value}
 const paths={
+ warning:'M10.36 4.3a1.9 1.9 0 0 1 3.28 0l8.02 14.05A1.8 1.8 0 0 1 20.1 21H3.9a1.8 1.8 0 0 1-1.56-2.65ZM12 9v5m0 3.25v.1',
  help:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9a3 3 0 0 1 6 0c0 2-3 2.2-3 4.2M12 17v-.25',
  bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
  people:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a4 4 0 0 1 0 7.6M18 15.3a4 4 0 0 1 3.5 4V21',
@@ -35,7 +36,7 @@ const usd=(x,d=2)=>Number.isFinite(x)?'$'+x.toLocaleString('en-US',{minimumFract
 const money=x=>usd(x,x>0&&x<.1?4:2)
 const duration=x=>Number.isFinite(x)&&x>=0?Math.floor(x/60)+'m '+String(Math.floor(x%60)).padStart(2,'0')+'s':'—'
 const defaults={buy:25,held:0,extra:0,route:0,launch:false,arm:0,threshold:4,mode:'all',second:true,sound:true}
-function toast(title,detail='',secs=5){clearTimeout(toastTimer);text('toastTitle',title);text('toastDetail',detail);$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,secs*1000)}
+function toast(title,detail='',secs=5,kind=''){clearTimeout(toastTimer);text('toastTitle',title);text('toastDetail',detail);$('toast').dataset.kind=kind;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,secs*1000)}
 $('dismiss').onclick=()=>$('toast').hidden=true
 async function copyValue(val){try{await navigator.clipboard.writeText(val);toast('Address copied')}catch{toast('Copy address',val)}}
 async function post(path,body){
@@ -357,7 +358,7 @@ function openFeed(){
    lastAlert=a?.id||0
    window.renderWallet?.(d);render();window.botPanel?.tick(d.bot)
  }
- stream.onerror=()=>{text('connection','Reconnecting');$('status').classList.add('wait')}
+ stream.onerror=()=>{text('connection','Reconnecting');$('status').classList.add('wait');window.botPanel?.lostFeed()}
 }
 window.addEventListener('pagehide',()=>{stream.close();lastMsg=0})
 window.addEventListener('pageshow',e=>{if(e.persisted)openFeed()})

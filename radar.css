@@ -104,7 +104,7 @@
 .lastRound .between+.between{margin-top:5px;font-size:11.5px;color:var(--muted)}
 #toast{bottom:45px}
 #flashStack{position:fixed;z-index:22;bottom:44px;right:20px;display:flex;flex-direction:column;align-items:flex-end;gap:9px;width:min(405px,calc(100vw - 24px));pointer-events:none}
-#flashStack:not(:empty)+#toast{top:70px;bottom:auto}
+body:has(#flashStack:not(:empty)) #toast{top:70px;bottom:auto}
 .notice{display:flex;align-items:center;gap:4px;border-radius:14px;padding:5px 10px 5px 5px;background:var(--layer);border:1px solid var(--edge);box-shadow:0 10px 42px #0007;width:100%;pointer-events:auto}
 .openAlert{flex:1;justify-content:flex-start;gap:12px;padding:10px;min-width:0;text-align:left;border-radius:10px}
 .openAlert:hover{background:var(--hover)}
@@ -165,6 +165,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 .guideRow:last-child{padding-bottom:1px}
 .guideIcon{display:grid;place-items:center;height:34px;border-radius:10px;color:var(--accent);background:var(--tint)}
 .guideRow:nth-child(3) .guideIcon{color:var(--iris);background:color-mix(in srgb,var(--iris) 11%,transparent)}
+#walk .guideRow:last-child .guideIcon{color:var(--gold);background:color-mix(in srgb,var(--gold) 11%,transparent)}
 .guideRow h3{margin:1px 0 5px;letter-spacing:-.02em;font-size:14px;line-height:1.3}
 .guideRow p{line-height:1.52;font-size:13px}
 #about p+p{margin-top:12px}#about h3{margin:21px 0 7px}
@@ -172,8 +173,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 .autoLaunch>.ic{width:15px;height:15px;color:var(--accent)}
 .autoLaunch small{color:var(--muted);background:var(--layer);border-radius:5px;padding:3px 5px;font-size:10.5px}
 .stopNow{color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--panel));border-color:color-mix(in srgb,var(--red) 25%,var(--panel))}
-.isRunning :is(.autoLaunch, .autoLaunch small,#orderBadge,#tradeStatus,#autoDock){color:var(--good)}
-.isRunning #autoDock .ic{filter:drop-shadow(0 0 6px var(--good))}
+.isRunning :is(.autoLaunch, .autoLaunch small,#orderBadge,#tradeStatus,#autoDock),.isRunning .dock #autoDock>.ic{color:var(--gold)}
 #tradeStatus span,.autoLaunch small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:28ch}
 .dock,.goBack{display:none}
 #quickStop:hover,.stopNow:hover{background:color-mix(in srgb,var(--red) 20%,var(--panel))}
@@ -268,7 +268,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
  .dock [aria-current=page]:before{content:'';width:28px;height:2px;position:absolute;top:-4px;border-radius:9px;background:currentColor}
  .dock .ic{height:21px;width:21px}
  .dock #autoDock>.ic{color:var(--accent)}
- .isRunning #autoDock:after{content:'';background:var(--good);height:7px;width:7px;border-radius:50%;position:absolute;top:10px;left:calc(50% + 12px)}
+ .isRunning #autoDock:after{content:'';background:var(--gold);height:7px;width:7px;border-radius:50%;position:absolute;top:10px;left:calc(50% + 12px)}
  main{display:flex;padding:0;gap:0;min-height:0}
  main .pane{display:none;border-radius:20px 20px 0 0;flex:1;border-width:1px 0 0;min-height:0}
  main[data-view=radar][data-mobile=new] .launches,main[data-view=radar][data-mobile=pots] .pots,main[data-mobile=focus] .focus,main:not([data-view=radar]):not([data-mobile=focus]) .wide{display:flex}
@@ -328,7 +328,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
  #flashStack .openAlert .sym b{font-size:14px}
  #flashStack .alertInfo{font-size:10.5px}
  #flashStack .notice{padding:4px 4px 4px 5px;border-left:3px solid var(--accent);border-radius:15px}
- #flashStack:not(:empty)+#toast,#toast{bottom:auto;top:calc(56px + env(safe-area-inset-top));left:var(--side);right:var(--side);max-width:none;gap:9px}
+ body:has(#flashStack:not(:empty)) #toast,#toast{bottom:auto;top:calc(56px + env(safe-area-inset-top));left:var(--side);right:var(--side);max-width:none;gap:9px}
  dialog,dialog.sheet{--inset:clamp(18px,5vw,25px);width:100%;max-width:100%;max-height:calc(100dvh - 20px - env(safe-area-inset-top));margin:auto 0 0;border-radius:21px 21px 0 0;border-width:1px 0 0}
  dialog:not(.sheet){padding:var(--inset);padding-bottom:calc(24px + var(--safe-bottom));scroll-padding-bottom:calc(20px + var(--safe-bottom))}
  dialog .close{width:38px;height:38px}
@@ -408,6 +408,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 
 
 #botBody{display:flex;flex-direction:column;gap:16px;min-width:0}
+#botOffline{display:flex;gap:9px;align-items:center;flex-shrink:0;padding:10px var(--inset);font-size:12.5px;font-weight:560;color:var(--gold);background:color-mix(in srgb,var(--gold) 8%,var(--panel))}
 #botBody>.guideRows{margin-block:-9px 0}
 #botBody p,#botMessage,#botBody label{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 #botBody p{color:var(--muted)}
@@ -421,6 +422,20 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 #botBody .guideRow p{margin:0}
 .riskLine{display:grid;grid-template-columns:17px minmax(0,1fr);align-items:start;gap:10px;line-height:1.52;color:var(--muted);background:color-mix(in srgb,var(--gold) 6%,var(--panel));border:1px solid color-mix(in srgb,var(--gold) 17%,var(--panel));font-size:12.5px;padding:13px 14px;border-radius:12px}
 .riskLine .ic{color:var(--gold);margin-top:1px}
+.riskLine strong,#walletRisk{color:var(--gold)}
+.moneyRisk{display:grid;grid-template-columns:21px minmax(0,1fr);gap:11px;align-items:start;border:1px solid color-mix(in srgb,var(--red) 32%,var(--panel));background:color-mix(in srgb,var(--red) 7%,var(--panel));color:var(--red);padding:14px;border-radius:13px}
+.moneyRisk>.ic{height:21px;width:21px}
+.moneyRisk strong{font-size:14px;line-height:1.4;font-weight:660;letter-spacing:-.02em}
+#botBody .moneyRisk p{color:var(--text);margin:5px 0 0;font-size:13px}
+.riskReview{display:grid;gap:14px}
+.riskReview>p>strong{font-weight:620;color:var(--text)}
+.consentList{display:grid;gap:0;border-radius:13px;border:1px solid var(--edge);background:var(--bg);padding-inline:14px}
+#botBody .consentList label{min-height:48px;font-size:13px;padding:14px 0}
+.consentList label+label{border-top:1px solid var(--line)}
+.consentList label:focus-within{color:var(--accent)}
+#botBody .consentList input:focus-visible{outline-offset:3px}
+#botControls .primary:disabled{background:var(--layer);color:var(--muted);border:1px solid var(--line);opacity:1}
+#botControls .primary:disabled:hover{filter:none}
 .botLinks{display:flex;flex-wrap:wrap;gap:5px 16px;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
 .subAction{font-size:12px;color:var(--muted);min-height:36px;text-align:left}
 .subAction:hover,.botAddress button:hover,.botPair a:hover{color:var(--accent)}
@@ -490,6 +505,7 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 #smallMode button span{color:var(--sub);font:500 10.5px var(--mono)}#smallMode button.on span{color:var(--accent)}
 #scrollReview{border-top:1px solid var(--line);min-height:34px;flex-shrink:0;font-size:12px;font-weight:590;color:var(--accent);background:var(--tint)}
 #scrollReview .ic{height:15px;width:15px;transform:rotate(90deg)}
+#scrollReview.above .ic{transform:rotate(-90deg)}
 #botBody .streamHint{text-align:center;font-size:11.5px;margin-top:-6px}
 .isRunning .strip #edgeNum{display:none}
 @media(min-width:315px) and (max-width:474px){
@@ -512,6 +528,43 @@ dialog.sheet[open]{display:flex;flex-direction:column}
 @media(max-width:364px){
  #guide{min-width:48px;gap:4px;font-size:11px}
  #guide .ic{width:16px;height:16px}
- #status.wait+#scope,.strip:has(#quickStop:not([hidden])) #scope{display:none}
+ #status.wait+#scope{display:none}
  .strip #scope{max-width:62px;overflow:hidden;text-overflow:ellipsis}
+}
+
+/* A running budget stays visible across scanner tabs and wallet changes. */
+#toastAnchor{position:relative;height:0;flex-shrink:0}
+#toast>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#autoRiskBar:not([hidden])+#toastAnchor #toast{position:absolute;top:0;bottom:auto}
+#autoRiskBar{position:relative;z-index:24;display:flex;align-items:center;gap:12px;flex-shrink:0;margin:0 18px 11px;border:1px solid color-mix(in srgb,var(--gold) 29%,var(--bg));background:color-mix(in srgb,var(--gold) 7%,var(--bg));border-radius:12px;padding:4px 7px 4px 14px}
+#autoRiskDetails{min-width:0;min-height:38px;flex:1;text-align:left;justify-content:flex-start;gap:10px;color:var(--gold)}
+#autoRiskDetails>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;padding:4px 0}
+#autoRiskTitle{font-weight:660;font-size:13px}
+#autoRiskText{font-size:12.5px;color:var(--text)}
+#autoRiskDetails .ic:last-child{margin-left:auto}
+#quickStop{min-height:37px;padding:8px 15px;flex-shrink:0;font-size:13px}
+#quickStop .ic{width:15px;height:15px;stroke-width:2.6}
+@media(max-width:1080px){
+ #autoRiskBar{margin-inline:14px}
+ #autoRiskDetails>span{display:grid}
+}
+@media(max-width:760px){
+ #autoRiskBar{margin:0 var(--side) 9px;gap:7px;padding:5px 7px 5px 10px}
+ #autoRiskDetails{gap:8px;align-items:flex-start;line-height:1.32}
+ #autoRiskDetails>.ic{margin-top:4px}
+ #autoRiskDetails>.ic:last-child{display:none}
+ #autoRiskText{font-size:12px}
+ #quickStop{min-height:44px;padding-inline:12px;gap:5px}
+ #scrollReview{min-height:41px}
+}
+@media(max-width:379px){
+ #quickStop{padding-inline:10px}
+ #quickStop .ic{display:none}
+ .moneyRisk{grid-template-columns:18px minmax(0,1fr);padding:12px;gap:8px}
+ .moneyRisk>.ic{height:18px;width:18px}
+}
+@media(max-height:510px){
+ #autoRiskBar{margin-bottom:4px;padding-block:2px}
+ #autoRiskDetails>span{display:flex;gap:2px 10px}
+ #autoRiskDetails,#quickStop,#scrollReview{min-height:34px}
 }
