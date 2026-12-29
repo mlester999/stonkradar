@@ -84,6 +84,11 @@
       <button class="plain" id="paperRules" aria-expanded="false" aria-controls="paperForm"><i data-i="sliders"></i>Rules</button>
       <button class="plain" id="paperReset"><i data-i="refresh"></i>Reset</button>
     </div>
+    <div id="paperPulse">
+      <span id="paperHealth">Starting local checks</span>
+      <button id="showNearby" type="button" aria-controls="watchDesk"></button>
+      <button id="showDecisions" type="button" aria-controls="simLog"></button>
+    </div>
     <form id="paperForm" hidden>
       <label>Max market cap ($)<input type="number" id="paperCap" min="1" max="1000000000" value="5000" required></label>
       <label>Max eligible holders<input type="number" id="paperHolders" min="1" max="10000000" placeholder="Any"></label>
@@ -91,7 +96,7 @@
       <label>Exit if unpaid<select id="paperWait"><option value="60">1 minute</option><option value="120" selected>2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>
       <label>Public payout<select id="paperReceipt"><option value="share">Assume a share</option><option value="miss">Assume missed</option></select></label>
       <button type="submit" class="primary">Reset &amp; apply</button>
-      <p>These rules only affect the virtual account. Applying or resetting clears its positions and history. A public distribution cannot prove this account would qualify.</p>
+      <p>All tabs share one virtual account on this computer. Resetting clears its positions and history. A public payout cannot prove this account would qualify.</p>
     </form>
   </div>
   <div class="simGrid">
@@ -117,6 +122,7 @@
           <div><span id="simCostLabel">Est. costs</span><b id="simCosts"></b></div>
           <div data-aim="estimate"><span id="simNetLabel">Est. net</span><b id="simNet"></b></div>
         </div>
+        <p id="paperWhy" hidden></p>
         <div class="botPath" aria-label="Virtual trade progress">
           <span><i data-i="radar"></i>Watch</span>
           <span data-aim="buy"><i data-i="claim"></i>Buy $25</span>
@@ -142,6 +148,7 @@
         <div id="simOutcome"></div>
       </div>
       <section class="tradeTape"><div class="between"><h2><i data-i="layers"></i>Bot activity</h2><span id="simLogHeading">Example</span></div>
+      <div id="skipSummary" hidden></div>
       <div id="simLog"></div></section>
     </div>
   </div>
@@ -170,7 +177,7 @@
   </section>
   <section id="watchDesk" hidden>
     <div class="between"><h2><i data-i="radar"></i>Closest to $5</h2><span id="testCount"></span></div>
-    <p>Choose a coin to inspect. The bot keeps watching every vault. Only a fresh deposit can trigger a test buy.</p>
+    <p>Near $5 means $4 to just under $5 in the vault. A fresh quote can still fall short of your rules. Choose a coin to inspect while the bot watches the others.</p>
     <div id="watchRows"></div>
   </section>
   <div class="simNote"><i data-i="info"></i><p id="simNotes"></p></div>

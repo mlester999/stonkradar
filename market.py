@@ -50,6 +50,11 @@ class Scanner:
         self.active=''
         self.bot_mint=''
         self.bot_limits=None
+        self.paper_limits=None
+        # A short journal for explaining signals between simulator samples.
+        # These observations are never eligible to open a position by themselves.
+        self.paper_deposits=collections.deque(maxlen=128)
+        self.paper_seq=0
         self.pins=[]
         self.section=[];self.newest=[]
         self.cfg=DEFAULT.copy()
@@ -224,6 +229,14 @@ class Scanner:
                 if u.get('unregistered') and r.get('unregistered'):old=0.
                 if r.get('unregistered') and not u.get('unregistered') and m==self.active:self.invalidate()
                 if old is not None and u['units']+1e-9<old:r.pop('fundedSince',None)
+                if (old is not None and r.get('source')=='trading-fees' and not r.get('unregistered')
+                    and not u.get('unregistered') and r.get('vault') and r.get('registry')
+                    and u.get('vault',r['vault'])==r['vault'] and u.get('fx')
+                    and old*u['fx']<TARGET<=u['units']*u['fx'] and u['slot']>r.get('slot',0)):
+                    self.paper_seq+=1
+                    self.paper_deposits.append(dict(id=self.paper_seq,mint=m,symbol=r['symbol'],
+                        vault=r['vault'],slot=u['slot'],at=u['at'],funded=u['units']*u['fx'],
+                        units=u['units'],gap=u['at']-r.get('at',0)))
                 if (old is not None and u['units']>old and not u.get('unregistered') and
                     u.get('fx') and (r.get('funded') or 0)<TARGET and old*u['fx']<TARGET<=u['funded']
                     and 0<=u['at']-r.get('at',0)<=8 and abs(now-u['at'])<8):

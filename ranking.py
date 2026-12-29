@@ -267,6 +267,10 @@ class Book:
             # While funded, prefer pools approaching a crossing inside the user's
             # limits. These prices only prime the cache. The worker rechecks everything.
             limits=getattr(a,'bot_limits',None)
+            # Reuse the existing refresh budget for paper candidates only
+            # when a real trading session or wallet does not need it.
+            if not limits and not a.owner:
+                limits=getattr(a,'paper_limits',None)
             rank=r.get('rank') or {}
             cap=rank.get('cap') or r.get('cap')
             holders=rank.get('wallets')

@@ -38,6 +38,24 @@ def calc(n=42,**options):
 
 
 class Ranking(unittest.TestCase):
+    def test_paper_refresh_priority_yields_to_real_limits_or_connected_wallet(self):
+        a=market.Scanner()
+        self.addCleanup(a.close)
+        a.section=[COMPUTE,key(3)]
+        a.active=key(3)
+        a.rows[COMPUTE]=fixture(funded=4.2,pot=4.25,cap=1950,rank=dict(wallets=1,required=4.9))
+        a.rows[key(3)]=fixture(mint=key(3),cap=9000)
+        a.paper_limits=dict(cap=5000,holders=2)
+        def selected():
+            a.bookmarks.attempts['quote'].clear()
+            return a.bookmarks.select('quote',NOW)[0][0]
+        self.assertEqual(selected(),COMPUTE)
+        a.bot_limits=dict(cap=1000,holders=2)
+        self.assertEqual(selected(),key(3))
+        a.bot_limits=None
+        a.owner='connected'
+        self.assertEqual(selected(),key(3))
+
     def test_example_dilution(self):
         full=calc()
         self.assertEqual(full['wallets'],42)

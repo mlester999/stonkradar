@@ -116,4 +116,17 @@ class LocalService(unittest.TestCase):
         self.assertEqual(self.request('/api/simulation/sign/first')[0],404)
         self.assertEqual(json.loads(self.request('/api/simulation/exit/fake')[1]),{'error':'unknown'})
 
+    def test_virtual_session_controls_never_accept_market_data_or_orders(self):
+        path='/api/simulation/session'
+        self.assertFalse(json.loads(self.request(path)[1])['version'])
+        self.assertEqual(self.request(path,{'action':'start'},'https://example.org')[0],403)
+        self.assertEqual(self.request(path,{'action':'start'})[0],409)
+        serve.clients[self.client]=1
+        for cmd in ({'action':'buy'},{'action':'fund'},{'action':'start','rows':[]},
+                    {'action':'reset','wallet':'abc'},{'action':'exit','ref':'old'}):
+            self.assertEqual(self.request(path,cmd)[0],400)
+        self.assertIsNone(serve.virtual_account.thread)
+        self.assertEqual(self.request('/paper-runner.cjs')[0],404)
+        self.assertEqual(self.request('/paper_runner.py')[0],404)
+
 if __name__=='__main__':unittest.main()

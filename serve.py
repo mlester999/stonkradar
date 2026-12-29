@@ -1,11 +1,12 @@
 """StonkRadar • loopback-only dashboard with a shared read-only market worker."""
 import argparse, collections, json, pathlib, signal, subprocess, sys, threading, time, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import market,common,re,bot_service,paper
+import market,common,re,bot_service,paper,paper_runner
 ROOT=pathlib.Path(__file__).resolve().parent
 app=market.Scanner()
 bot=bot_service.BotService(app)
 simulation=paper.PaperQuotes(app)
+virtual_account=paper_runner.PaperRunner(simulation)
 guard=app.cv
 stop=app.stop
 clients=app.clients
@@ -36,6 +37,8 @@ class API(BaseHTTPRequestHandler):
         if path=='/health':return self.respond(dict(app="StonkRadar",version=3))
         if path=='/api/simulation':
             return self.respond(simulation.market())
+        if path=='/api/simulation/session':
+            return self.respond(virtual_account.view())
         virtual=re.fullmatch(r'/api/simulation/(entry|payout|exit)/([A-Za-z0-9-]{1,96})',path)
         if virtual:return self.respond(simulation.read(*virtual.groups()))
         if path=='/api/state':
@@ -92,13 +95,20 @@ class API(BaseHTTPRequestHandler):
         self.close_connection=True
         if not self.valid() or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('Content-Type')!='application/json':
             return self.respond({},403)
-        if self.path not in ['/api/settings','/api/wallet','/api/select','/api/pin','/api/activity','/api/bot']:return self.respond({},404)
+        if self.path not in ['/api/settings','/api/wallet','/api/select','/api/pin','/api/activity','/api/bot','/api/simulation/session']:return self.respond({},404)
         try:
             size=int(self.headers['Content-Length'])
             if not 0<size<(69000 if self.path=='/api/bot' else 2500):raise ValueError()
             changes=json.loads(self.rfile.read(size))
             client=self.headers.get('X-Client','')
             if not isinstance(changes,dict):raise ValueError()
+            if self.path=='/api/simulation/session':
+                # Only virtual settings. No interaction with the wallet owner,
+                # budget controls or real trading when starting or resetting.
+                with guard:
+                    if not clients.get(client):return self.respond({'error':'Waiting for the local feed.'},409)
+                try:return self.respond(virtual_account.control(changes))
+                except RuntimeError as exc:return self.respond({'error':str(exc)},409)
             mint=changes.get('mint')
             if self.path in ('/api/select','/api/pin') and not common.valid_wallet(mint):raise ValueError()
             with guard:
@@ -167,7 +177,8 @@ def show_page(url):
     if sys.platform=='darwin':subprocess.Popen(['/usr/bin/open',url])
     else:webbrowser.open(url)
 
-if __name__=='__main__':
+def main():
+    global hosts
     p=argparse.ArgumentParser()
     p.add_argument('--port',type=int,default=8788)
     p.add_argument('--open',action='store_true')
@@ -193,6 +204,10 @@ if __name__=='__main__':
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:
+        virtual_account.close()
         bot.close()
         app.close()
         server.server_close()
+
+if __name__=='__main__':
+    main()

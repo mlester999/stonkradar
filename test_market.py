@@ -46,6 +46,34 @@ class Market(unittest.TestCase):
     def alerts(self):
         return [a['kind'] for a in self.s.alerts]
 
+    def test_paper_journal_separate_from_notification_modes_and_price_ticks(self):
+        self.s.cfg.update(mode='off',second=False)
+        self.s.merge('new',[row()])
+        self.sample(4.4,registry=key(77))
+        self.sample(5.5,units=4.4,fx=1.25)
+        self.sample(5.6,units=4.48,fx=1.25)
+        self.sample(4.48)
+        self.assertEqual(self.s.paper_seq,0)
+        self.sample(5.2)
+        self.sample(5.25)
+        self.sample(.01)
+        self.assertEqual(self.s.paper_seq,1)
+        self.assertEqual(self.s.paper_deposits[0]['funded'],5.2)
+        self.assertEqual(self.s.paper_deposits[0]['mint'],COMPUTE)
+        self.assertEqual(self.alerts(),[])
+        self.now.return_value+=10
+        self.sample(6.)
+        self.assertEqual(self.s.paper_deposits[-1]['gap'],10)
+        self.assertEqual(self.s.paper_seq,2)
+        self.assertNotIn('fundedSince',self.s.rows[COMPUTE])
+
+    def test_paper_journal_has_no_preloaded_or_unregistered_entries(self):
+        self.s.merge('new',[row()])
+        self.sample(6.,registry=key(22))
+        self.sample(.2)
+        self.sample(7.,vault=key(33))
+        self.assertEqual(self.s.paper_seq,0)
+
     def test_public_fee_account_precedes_first_payout_vault(self):
         self.s.merge('stream',[row(created=NOW,stream=True,pending=True)])
         self.sample(0.,3.1,vault=None,unregistered=True)

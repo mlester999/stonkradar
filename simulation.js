@@ -12,7 +12,20 @@ const StonkSimulation=(()=>{
    vault:'This vault is unverified.',stale:'The prices are too old.',waiting:'The vault is still below $5.',
    cap:'Market cap exceeds your limit.',holders:'Eligible holders are outside your limit.',
    quote:'No fresh two-way SOL quote.',scan:'Holder or price checks are incomplete.',
-   minimum:'The buy would be worth less than $20 after fees.',costs:'The projected reward does not cover your cost buffer.'
+   minimum:'Under $20 after fees.',costs:'The projected reward does not cover your cost buffer.',
+   price:'No current SOL price.',gap:'Gap in vault reads. No late entry.',late:'Deposit passed between checks. No late entry.',
+   other:'Another coin ranked higher.',busy:'A test position was already open.',cooldown:'Previous trade just closed.',
+   funds:'Test SOL is too low.',proof:'Deposit verification failed.',paused:'Paused during verification.'
+ }
+ const freshQuote=(q,now)=>!!(q?.confirmed&&q.quoted&&Math.abs(now-q.quoteAt)<=20&&Math.abs(now-q.scanAt)<=24)
+ function explain(r,why,p){
+   const q=r.rank
+   if(why==='cap'&&q?.cap>p.cap)return dollars(q.cap)+' cap exceeds '+dollars(p.cap)+'.'
+   if(why==='holders')return q?.wallets===0?'No eligible holders.':q?.wallets+' eligible holders. Limit '+p.holders+'.'
+   if(why==='quote'&&q?.quoteState==='unavailable')return 'No verified buy and sell route.'
+   if(why==='costs'&&Number.isFinite(q?.fundedNet)&&q.costs>0)
+     return dollars(q.fundedNet+q.costs)+' reward vs '+dollars(p.minCover*q.costs)+' needed.'
+   return reasons[why]
  }
  const names=Object.freeze({paid:'Reward arrives',miss:'Snapshot missed',late:'No payout',drop:'Price drops',blocked:'No sell route',skip:'Costs too high'})
  const minutes=sec=>Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')
@@ -132,7 +145,7 @@ const StonkSimulation=(()=>{
       const q=r.rank
       const exceeds=(q?.cap||r.cap)>policy.cap
       const tooMany=policy.holders&&q?.wallets>policy.holders
-      const fresh=q?.confirmed&&q.quoted&&Math.abs(now-q.quoteAt)<=20&&Math.abs(now-q.scanAt)<=24
+      const fresh=freshQuote(q,now)
       const valid=fresh&&Number.isFinite(q.fundedNet)
       const status=exceeds?'Over cap':tooMany?'Too many holders':
         !valid?'Need fresh quote':q.wallets===0?'No eligible holders':!q.eligible?'Below $20':
@@ -148,12 +161,14 @@ const StonkSimulation=(()=>{
      this.policy={...defaults,...policy};this.assume=assume
      this.wallet=ledger(1,0);this.seen=new Map();this.log=[];this.completed=[]
      this.watchCount=0;this.crossed=0;this.skipped=0
+     this.started=0;this.buys=0;this.gaps=0;this.nearCount=0;this.quotedCount=0
+     this.skips={};this.lastDeposit=null
      this.step=event(0,'coin',0,'Reading public vaults','Waiting for fresh SOL and reward prices.')
      this.points=[];this.at=0;this.retries=0;this.paused=false
    }
    note(...args){
      this.step=event(this.at,...args)
-     if(this.step.label){this.log.unshift(this.step);this.log.length=Math.min(40,this.log.length)}
+     if(this.step.label){this.log.unshift(this.step);this.log.length=Math.min(100,this.log.length)}
    }
    select(r){
      if(r?.mint!==this.coin?.mint)this.points=[]
@@ -163,6 +178,25 @@ const StonkSimulation=(()=>{
      }
    }
    clearBaseline(){this.seen.clear()}
+   skip(r,code,why=explain(r,code,this.policy),stamp=this.at){
+     this.skipped++;this.skips[code]=(this.skips[code]||0)+1
+     const item=event(stamp,'estimate',0,'Skipped '+r.symbol,why,r.symbol+' · Skipped',why,'gold')
+     Object.assign(item,{mint:r.mint,symbol:r.symbol,funded:r.funded,code})
+     this.log.unshift(item);this.log.length=Math.min(100,this.log.length)
+     return item
+   }
+   // Scanner observations cover short-lived moves between reads. Count them
+   // for diagnostics only. The regular strategy and proof still gate every buy.
+   missed(deposits,matched,reason){
+     const last=this.lastDeposit
+     this.lastDeposit=deposits.at(-1)?.id??last??0
+     if(last==null)return
+     for(const d of deposits){
+       if(d.id<=last||matched.some(r=>r.vault===d.vault&&r.slot>=d.slot&&r.units===d.units))continue
+       this.crossed++
+       this.skip(d,reason||(d.gap>7||d.gap<0?'gap':'late'),undefined,d.at)
+     }
+   }
    inspect(mint){
      const choice=this.near?.find(item=>item.row.mint===mint)
      if(!choice||this.position||this.paused||this.at<this.cooldown)return
@@ -173,11 +207,21 @@ const StonkSimulation=(()=>{
    observe(data){
      const {rows,at,solUsd}=data
      if(!Number.isFinite(at)||this.at>at)return
+     if(!this.started)this.started=at
+     if(this.at&&at-this.at>7){this.gaps++;this.clearBaseline()}
      this.at=at
+     this.havePrice=solUsd>0
      if(solUsd>0)this.wallet.solUsd=solUsd
-     this.watchCount=rows.filter(r=>Math.abs(at-r.at)<=6).length
+     const current=rows.filter(r=>Math.abs(at-r.at)<=6&&Number.isFinite(r.units))
+     this.watchCount=current.length
+     this.lastRead=current.length?Math.max(...current.map(r=>r.at)):null
+     const near=current.filter(r=>r.funded>=4&&r.funded<5)
+     this.nearCount=near.length
+     this.quotedCount=near.filter(r=>this.havePrice&&freshQuote(r.rank,at)).length
      this.near=opportunities(rows,this.policy,at)
      if(this.paused)return
+     if(this.position||at<this.cooldown)
+       this.missed(data.deposits||[],[],this.position&&!this.position.sold?'busy':'cooldown')
      if(this.position){
        const p=this.position,r=rows.find(r=>r.mint===p.row.mint&&r.vault===p.row.vault)
        if(r)this.select(r)
@@ -209,23 +253,25 @@ const StonkSimulation=(()=>{
        return
      }
      if(at<this.cooldown)return
+     const crossing=[],matched=[]
+     const rowsPassed=rules.crossings(rows,this.seen,this.policy,at,(r,why)=>{
+       matched.push(r);this.crossed++
+       if(!this.havePrice)why='price'
+       if(why)crossing.push([r,this.skip(r,why)])
+     })
+     this.missed(data.deposits||[],matched,this.havePrice?null:'price')
      if(!(solUsd>0)){
        this.clearBaseline()
-       this.note('funded',0,'Waiting for a SOL price','Virtual buys are paused until a current price is available.')
+       this.select(displayRow(rows,this.policy,at))
+       this.note('funded',0,'Waiting for a SOL price','Vault checks continue. Test buys need a current SOL price and a new deposit.')
        return
      }
-     const crossing=[]
-     const rowsPassed=rules.crossings(rows,this.seen,this.policy,at,(r,why)=>{
-       this.crossed++
-       if(why){
-         this.skipped++;crossing.push([r,why])
-         this.note('estimate',0,'Skipped '+r.symbol,reasons[why],r.symbol+' · Skipped',reasons[why],'gold')
-       }
-     })
+     for(const other of rowsPassed.slice(1))this.skip(other,'other')
      const candidate=rowsPassed[0]
      if(candidate){
        this.select(candidate)
        if(!(this.wallet.sol*solUsd>=25+.02*solUsd)){
+         this.skip(candidate,'funds')
          this.paused=true
          this.note('buy',0,'Test SOL is too low','Reset the virtual balance to try again. A $25 trade needs an additional 0.02 SOL reserve.','No test funds','Paused','gold')
          return
@@ -235,7 +281,8 @@ const StonkSimulation=(()=>{
        return {action:'entry',ref:candidate.ref,row:candidate}
      }
      if(crossing.length){
-       this.select(crossing.at(-1)[0]);this.highlight=at+7
+       const [r,step]=crossing.at(-1)
+       this.select(r);this.step=step;this.highlight=at+7
        return
      }
      if(at<this.highlight){
@@ -244,14 +291,16 @@ const StonkSimulation=(()=>{
      }
      const coin=displayRow(rows,this.policy,at)
      this.select(coin)
-     const why=rules.skip(coin,this.policy,at)
-     this.note('funded',0,'Scanning '+this.watchCount+(this.watchCount===1?' vault':' vaults'),coin?
-       (why==='waiting'?'Watching '+coin.symbol+(this.watchCount>1?' and the other vaults':'')+' for a new deposit across $5.':coin.symbol+' is already funded. '+(reasons[why]||'Waiting for a fresh crossing.')):
-       'Waiting for current vault data. No virtual buy can start yet.')
+     if(!coin){this.note('funded',0,'Waiting for vault data','No current balances to check. Virtual buys are on hold.');return}
+     const gap=5-coin.funded
+     const progress=gap>0?coin.symbol+' needs '+(gap<.01?'less than $0.01':dollars(gap))+' more to reach $5.':
+       coin.symbol+' was already funded. Waiting for a new crossing.'
+     this.note('funded',0,'Scanning '+this.watchCount+(this.watchCount===1?' vault':' vaults'),progress+
+       (gap>0?' A new deposit starts the checks.':''))
    }
    reject(why){
-     this.skipped++;this.highlight=this.at+7
-     this.note('estimate',0,'Entry skipped',why,this.coin.symbol+' · Entry skipped','No order','gold')
+     this.highlight=this.at+7
+     this.step=this.skip(this.coin,'proof',why)
    }
    result(req,res,now){
      this.at=Math.max(this.at,now)
@@ -267,6 +316,7 @@ const StonkSimulation=(()=>{
        const entry=impact.purchase(pool,spent,res.qty)
        this.position={at:now,row:r,slot:res.slot,next:now+1,entry,spent,solIn,
          extras:res.extras??0,pool:pool?.pool,qty:res.qty}
+       this.buys++
        this.clearBaseline()
        w.profit=null;w.paid=0;w.proceeds=null
        w.solUsd=r.solUsd;buy(w,res.qty,solIn)
@@ -322,7 +372,7 @@ const StonkSimulation=(()=>{
    }
    screen(){
      const r=this.coin,p=this.position||(this.at<this.cooldown?this.justClosed:null),q=(p?.row||r)?.rank
-     const ready=p||q?.confirmed&&q.quoted&&Math.abs(this.at-q.quoteAt)<=20&&Math.abs(this.at-q.scanAt)<=24
+     const ready=p||this.havePrice&&freshQuote(q,this.at)
      const depth=r&&Math.abs(this.at-r.at)<=6?r.depth:null
      // A pool-only estimate gives context during a quote refresh. It can
      // never replace the confirmed round trip that the entry filter requires.

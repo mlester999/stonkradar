@@ -25,8 +25,17 @@ Open [Simulation](http://127.0.0.1:8788/#simulation) in the navigation. No walle
 ![The simulator following a fictional $25 KITE purchase](docs/simulation.png)
 
 1. **Walkthrough** automatically plays a fictional trade. The pot crosses $5, the bot buys $25 of KITE and a reward arrives four seconds later. Watch the full position sell and the reward move to the test wallet. Use the slider, pause, speed, next event or the activity log to inspect any step. The other five examples show missed rewards, delayed payment, a price drop, an unavailable exit and an expensive trade that gets skipped. The clock jumps over long waits.
-2. **Live market** uses public data. It watches all tracked, registered fee vaults and applies Auto’s initial entry rules. Choose **Rules** to try a different market cap, holder limit, reward buffer, wait or payout assumption. **Closest to $5** lets you inspect a coin while the other vaults stay in view. No virtual trade is guaranteed to qualify.
+2. [**Live market**](http://127.0.0.1:8788/?sim=live#simulation) uses public data. It watches all tracked, registered fee vaults and applies Auto’s initial entry rules. Choose **Rules** to try a different market cap, holder limit, reward buffer, wait or payout assumption. **Closest to $5** lets you inspect a coin while the other vaults stay in view. No virtual trade is guaranteed to qualify.
 3. **History** compares wait times against public payouts. Under **How much did the sale move the price?**, select any of 11 recorded trades. Compare changes while the trader held the coin with the effect of the sale itself. Open the buy, reward and sale links to check the public records. Read the [method and limitations](research/README.md).
+
+### Why hasn't it bought anything?
+
+In **Simulation → Live market**, look at the line below **Pause**.
+
+1. **Checked** shows the time of the most recent current vault reading. The local simulator samples the scanner cache twice a second. Individual vaults and external quotes refresh at different times. A delayed price or a stale feed can block entries.
+2. **Near $5** counts current funded balances from $4 up to $5. **With quotes** counts those with fresh two-way SOL quotes and holder checks. Tap these counts to inspect the closest coins. Fees waiting for collection do not count toward the $5 entry signal.
+3. **Crossed $5** counts observed increases in the vault balance that pass $5 at the same asset price. Tap the counts to jump to **Bot activity**. It shows up to 100 recent events, plus session totals by skip reason. When activity is quiet, smaller scanner deposits appear separately with the pot value at the time. A crossing can be skipped before transaction verification. Old balances and deposits observed between checks cannot create a late buy.
+4. **Test buys** counts simulated entries. With the default rules a $25 test trade needs a cap at or below $5,000, a projected reward of at least twice the estimated costs and a timely verified deposit, among other checks. A positive estimate alone can fall short. There is no scheduled buy or guaranteed payout. Use **Walkthrough** to see a complete example immediately.
 
 ### See where the money went
 
@@ -44,13 +53,13 @@ In **Walkthrough**, scroll down to **Market cap** and move **Price move from oth
 
 The example follows a constant-product curve. A buy moves the price up and selling the full position pushes it down. The market cap is the marginal price times total supply. The amount you can withdraw depends on reserves and fees. **Est. sale impact vs spot** compares the full sale with valuing all tokens at the pre-sale price at the same fee rate. The proceeds already reflect this difference. [Raydium LaunchLab curves](https://docs.raydium.io/products/launchlab/bonding-curve) and [CPMM math](https://docs.raydium.io/products/cpmm/math)
 
-In **Live market**, open a row in **Closed trades** or choose **Save CSV** before resetting or refreshing. The app marks SOL spent at entry and SOL returned at exit in dollars and subtracts the configured extra costs and network allowance. Reward value is separate from reusable SOL. Return on buys divides aggregate net by dollars spent across closed trades. It excludes changes in the value of idle SOL.
+In **Live market**, open a row in **Closed trades** or choose **Save CSV** before resetting or stopping the server. The app marks SOL spent at entry and SOL returned at exit in dollars and subtracts the configured extra costs and network allowance. Reward value is separate from reusable SOL. Return on buys divides aggregate net by dollars spent across closed trades. It excludes changes in the value of idle SOL.
 
 The live test checks for an actual deposit and models an entry at the scanner’s two-way quote. A virtual account cannot receive a real reward. **Assume a share** applies the estimated share at entry to one later verified holder transfer, capped by the funded amount. **Assume missed** assigns zero and waits for the timer. Either way the exit needs a fresh SOL quote for the exact virtual quantity. The model omits final issuer and account checks, account rent, reward forwarding costs, failed transaction fees and actual fills.
 
 Live cap projections use the publicly observed reserves for each side independently. The simulation never changes real liquidity or credits itself with a price increase from a fictional buy. The exit uses the full-size route quote once. A pool-only estimate cannot trigger a buy or close a position. CPMM estimates approximate the effective fee and omit LP fee retention. Missing or stale reserves can prevent an estimate.
 
-Keep the test visible for live checks. Pausing, hiding the page or switching views stops the reads. Time still passes on open positions, so an exit may be checked on return. Reloading or resetting clears the virtual account. Nothing in Simulation starts or stops real trading. **If Auto is already running, use its separate Stop button.**
+Opening **Live market** starts one virtual session in local server memory. It continues across reloads, background tabs, closed browser windows and changes of view while the computer stays awake and StonkRadar is running. All local tabs share its rules, test balance and history. **Pause** stops virtual checks. The exit timer keeps running, so the simulator may check for a sale immediately on resume. **Reset**, **Reset & apply** and stopping the server clear the virtual account. The simulator has no signer. Nothing in Simulation starts or stops real trading. **If Auto is already running, use its separate Stop button.**
 
 ### Can I deploy this to Vercel?
 
